@@ -3,6 +3,7 @@ spring:
     name: api-gateway
   profiles:
     default: dev
+
   cloud:
     gateway:
       server:
@@ -26,8 +27,57 @@ spring:
               predicates:
                 - Path=/api/payments/**
 
+            - id: order-service-docs
+              uri: ${services.order.url}
+              predicates:
+                - Path=/docs/orders
+              filters:
+                - SetPath=/v3/api-docs
+
+            - id: inventory-service-docs
+              uri: ${services.inventory.url}
+              predicates:
+                - Path=/docs/inventory
+              filters:
+                - SetPath=/v3/api-docs
+
+            - id: payment-service-docs
+              uri: ${services.payment.url}
+              predicates:
+                - Path=/docs/payments
+              filters:
+                - SetPath=/v3/api-docs
+
 server:
   port: 8765
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  paths-to-match:
+    - /api/gateway/**
+  override-with-generic-response: false
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls:
+      - name: API Gateway
+        url: /v3/api-docs
+
+      - name: Order Service
+        url: /docs/orders
+
+      - name: Inventory Service
+        url: /docs/inventory
+
+      - name: Payment Service
+        url: /docs/payments
+
+    urls-primary-name: Order Service
+    operations-sorter: alpha
+    tags-sorter: alpha
 
 management:
   endpoints:

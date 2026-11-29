@@ -20,3 +20,13 @@ management:
     health:
       probes:
         enabled: true
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+
+  paths-to-match:
+    - /api/**
+
+  override-with-generic-response: false
