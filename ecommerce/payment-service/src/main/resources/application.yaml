@@ -1,6 +1,22 @@
 spring:
   application:
     name: payment-service
+  profiles:
+    default: dev
+  kafka:
+    consumer:
+      group-id: payment-service-group
+      auto-offset-reset: earliest
 
 server:
   port: 8400
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true

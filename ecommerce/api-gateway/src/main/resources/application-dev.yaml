@@ -1,0 +1,9 @@
+services:
+  order:
+    url: http://localhost:8300
+
+  inventory:
+    url: http://localhost:8200
+
+  payment:
+    url: http://localhost:8400

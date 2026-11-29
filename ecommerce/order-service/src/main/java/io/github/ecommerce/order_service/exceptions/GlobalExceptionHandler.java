@@ -1,6 +1,6 @@
 package io.github.ecommerce.order_service.exceptions;
 
-import io.github.ecommerce.inventory_service.exceptions.models.*;
+import io.github.ecommerce.order_service.exceptions.models.*;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.jspecify.annotations.NonNull;

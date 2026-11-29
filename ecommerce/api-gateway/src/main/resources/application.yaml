@@ -1,6 +1,37 @@
 spring:
   application:
     name: api-gateway
+  profiles:
+    default: dev
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: order-service
+              uri: ${services.order.url}
+              predicates:
+                - Path=/api/orders/**
+
+            - id: inventory-service
+              uri: ${services.inventory.url}
+              predicates:
+                - Path=/api/inventory/**
+
+            - id: payment-service
+              uri: ${services.payment.url}
+              predicates:
+                - Path=/api/payments/**
 
 server:
   port: 8765
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
