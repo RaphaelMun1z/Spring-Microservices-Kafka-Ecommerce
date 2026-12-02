@@ -1,4 +1,12 @@
 package io.github.ecommerce.inventory_service.dtos.res;
 
-public class InventoryResDTO {
+import java.time.Instant;
+import java.util.List;
+
+public record InventoryResDTO(
+    String id,
+    String orderId,
+    List<InventoryItemResDTO> items,
+    Instant reservedAt
+) {
 }
