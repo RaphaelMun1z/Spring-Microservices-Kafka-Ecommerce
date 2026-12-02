@@ -1,4 +1,7 @@
 package io.github.ecommerce.payment_service.enums;
 
-public class PaymentStatusEnum {
+public enum PaymentStatusEnum {
+    PENDING,
+    COMPLETED,
+    FAILED
 }
