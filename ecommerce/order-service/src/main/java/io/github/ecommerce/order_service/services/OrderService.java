@@ -29,7 +29,10 @@ public class OrderService {
             .map(this::createOrderItem)
             .toList();
 
-        Order order = new Order(items);
+        Order order = new Order(
+            items,
+            request.paymentMethod()
+        );
 
         return toResponse(order);
     }
@@ -66,6 +69,7 @@ public class OrderService {
             order.getId(),
             items,
             order.getTotalAmount(),
+            order.getPaymentMethod(),
             order.getStatus(),
             order.getCreatedAt(),
             order.getUpdatedAt()

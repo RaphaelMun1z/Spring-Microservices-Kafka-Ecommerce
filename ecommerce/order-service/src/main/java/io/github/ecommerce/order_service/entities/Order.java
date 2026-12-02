@@ -1,6 +1,7 @@
 package io.github.ecommerce.order_service.entities;
 
 import io.github.ecommerce.order_service.enums.OrderStatusEnum;
+import io.github.ecommerce.order_service.enums.PaymentMethodEnum;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -10,13 +11,15 @@ import java.util.UUID;
 public class Order {
     private final String id;
     private final List<OrderItem> items;
+    private final PaymentMethodEnum paymentMethod;
     private OrderStatusEnum status;
     private final Instant createdAt;
     private Instant updatedAt;
 
-    public Order(List<OrderItem> items) {
+    public Order(List<OrderItem> items, PaymentMethodEnum paymentMethod) {
         this.id = UUID.randomUUID().toString();
         this.items = List.copyOf(items);
+        this.paymentMethod = paymentMethod;
         this.status = OrderStatusEnum.CREATED;
         this.createdAt = Instant.now();
         this.updatedAt = this.createdAt;
@@ -28,6 +31,10 @@ public class Order {
 
     public List<OrderItem> getItems() {
         return items;
+    }
+
+    public PaymentMethodEnum getPaymentMethod() {
+        return paymentMethod;
     }
 
     public BigDecimal getTotalAmount() {
