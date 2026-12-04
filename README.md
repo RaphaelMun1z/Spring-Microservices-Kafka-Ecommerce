@@ -1,3 +1,4 @@
+
 # Ecommerce — Microsserviços com Kubernetes e Kafka
 
 <div align="center">
@@ -13,26 +14,26 @@
 
 - [Documentação](#documentação)
 - [Portas e serviços](#portas-e-serviços)
-    - [Infraestrutura de apoio](#infraestrutura-de-apoio)
-    - [Microsserviços](#microsserviços)
+  - [Infraestrutura de apoio](#infraestrutura-de-apoio)
+  - [Microsserviços](#microsserviços)
 - [Stack tecnológica](#stack-tecnológica)
 - [Endpoints](#endpoints)
-    - [APIs REST](#apis-rest)
-    - [OpenAPI e Swagger](#openapi-e-swagger)
-    - [Monitoramento](#monitoramento)
+  - [APIs REST](#apis-rest)
+  - [OpenAPI e Swagger](#openapi-e-swagger)
+  - [Monitoramento](#monitoramento)
 - [Inicialização do projeto](#inicialização-do-projeto)
-    - [Pré-requisitos](#pré-requisitos)
-    - [Ambiente local](#ambiente-local)
-    - [Ambiente Kubernetes](#ambiente-kubernetes)
+  - [Pré-requisitos](#pré-requisitos)
+  - [Ambiente local](#ambiente-local)
+  - [Ambiente Kubernetes](#ambiente-kubernetes)
 
 ## Documentação
 
-| Documento                                | Conteúdo                                                       |
-| :--------------------------------------- | :------------------------------------------------------------- |
-| [Arquitetura](docs/ARCHITECTURE.md)      | Arquitetura, microsserviços, estrutura de pacotes e ambientes  |
-| [Apache Kafka](docs/KAFKA.md)            | Fluxo de eventos, tópicos e grupos de consumidores             |
-| [Kubernetes](docs/KUBERNETES.md)         | Recursos, distribuição de Pods, balanceamento e escalabilidade |
-| [Observabilidade](docs/OBSERVABILITY.md) | Monitoramento, métricas e verificações de saúde                |
+| Documento | Conteúdo |
+| :-------- | :------- |
+| [Arquitetura](docs/ARCHITECTURE.md) | Arquitetura, microsserviços, estrutura de pacotes e ambientes |
+| [Apache Kafka](docs/KAFKA.md) | Fluxo de eventos, tópicos e grupos de consumidores |
+| [Kubernetes](docs/KUBERNETES.md) | Recursos, distribuição de Pods, balanceamento e escalabilidade |
+| [Observabilidade](docs/OBSERVABILITY.md) | Monitoramento, métricas e verificações de saúde |
 
 ## Portas e serviços
 
@@ -53,9 +54,9 @@
 
 | Status | Microsserviço     | Porta  | Papel                       |
 | :----: | :---------------- | :----: | :-------------------------- |
-|   🟡   | Inventory Service | `8200` | Gestão de estoque           |
-|   🟡   | Order Service     | `8300` | Gestão de pedidos           |
-|   🟡   | Payment Service   | `8400` | Processamento de pagamentos |
+|   ✅   | Inventory Service | `8200` | Gestão de estoque           |
+|   ✅   | Order Service     | `8300` | Gestão de pedidos           |
+|   ✅   | Payment Service   | `8400` | Processamento de pagamentos |
 
 ## Stack tecnológica
 
@@ -90,13 +91,15 @@
 
 ### APIs REST
 
-| Status | Método | Endpoint                  | Serviço   |
-| :----: | :----: | :------------------------ | :-------- |
+| Status | Método | Endpoint                 | Serviço   |
+| :----: | :----: | :----------------------- | :-------- |
 |   ✅   |  GET   | `/api/gateway/instance`   | Gateway   |
 |   ✅   |  GET   | `/api/inventory/instance` | Inventory |
 |   ✅   |  GET   | `/api/orders/instance`    | Order     |
 |   ✅   |  GET   | `/api/payments/instance`  | Payment   |
-|   ⚪   |  POST  | `/api/orders`             | Order     |
+|   ✅   |  POST  | `/api/orders`             | Order     |
+|   ✅   |  POST  | `/api/inventory/reserve`  | Inventory |
+|   ✅   |  POST  | `/api/payments`           | Payment   |
 
 ### OpenAPI e Swagger
 
@@ -104,7 +107,7 @@
 
 | Status | API               | Especificação OpenAPI |
 | :----: | :---------------- | :-------------------- |
-|   ✅   | API Gateway       | `/v3/api-docs`        |
+|   ✅   | API Gateway       | `/v3/api-docs`         |
 |   ✅   | Inventory Service | `/docs/inventory`     |
 |   ✅   | Order Service     | `/docs/orders`        |
 |   ✅   | Payment Service   | `/docs/payments`      |
