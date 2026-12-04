@@ -43,12 +43,12 @@ public interface OrderControllerContract {
 
     @Operation(
         summary = "Criar pedido",
-        description = "Cria um pedido contendo um ou mais produtos."
+        description = "Cria um pedido e inicia seu processamento assíncrono."
     )
     @ApiResponses({
         @ApiResponse(
             responseCode = "201",
-            description = "Pedido criado com sucesso.",
+            description = "Pedido criado e evento publicado com sucesso.",
             content = @Content(
                 mediaType = "application/json",
                 schema = @Schema(implementation = OrderResDTO.class)
@@ -73,6 +73,14 @@ public interface OrderControllerContract {
         @ApiResponse(
             responseCode = "500",
             description = "Erro interno do servidor.",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = ExceptionResponse.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "503",
+            description = "Não foi possível publicar o evento no Kafka.",
             content = @Content(
                 mediaType = "application/json",
                 schema = @Schema(implementation = ExceptionResponse.class)
