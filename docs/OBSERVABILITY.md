@@ -41,7 +41,7 @@ A integração com Prometheus e Grafana será realizada em uma etapa posterior.
 |   ✅   | Logs Kafka                     | Monitoramento da mensageria          |
 |   ✅   | Consumer Groups e Lag          | Acompanhamento do consumo            |
 |   ✅   | Micrometer                     | Métricas básicas das aplicações      |
-|   🟡   | Metrics Server                 | Métricas de CPU e memória do cluster |
+|   ✅   | Metrics Server                 | Métricas de CPU e memória do cluster |
 |   ⚪   | Micrometer Prometheus Registry | Exportação de métricas               |
 |   ⚪   | Prometheus                     | Coleta e armazenamento de métricas   |
 |   ⚪   | Grafana                        | Visualização de métricas             |

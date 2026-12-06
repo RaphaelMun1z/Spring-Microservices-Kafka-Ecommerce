@@ -51,7 +51,7 @@ Projeto acadêmico de comércio eletrônico desenvolvido para o estudo de arquit
 |   ✅   | Apache Kafka (KRaft)  | `9092` | Mensageria                   |
 |   ✅   | Docker                |   —    | Containerização              |
 |   ✅   | Docker Compose        |   —    | Orquestração local           |
-|   🟡   | Kubernetes (Minikube) |   —    | Orquestração e balanceamento |
+|   ✅   | Kubernetes (Minikube) |   —    | Orquestração e balanceamento |
 |   ⚪   | Prometheus            | `9090` | Coleta de métricas           |
 |   ⚪   | Grafana               | `3000` | Visualização de métricas     |
 

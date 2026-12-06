@@ -443,10 +443,10 @@ As aplicações executam utilizando um usuário sem privilégios de root.
 
 | Imagem              | Tag     |
 | :------------------ | :------ |
-| `api-gateway`       | `1.0`   |
-| `inventory-service` | `1.0`   |
-| `order-service`     | `1.0`   |
-| `payment-service`   | `1.0`   |
+| `api-gateway`       | `1.1`   |
+| `inventory-service` | `1.1`   |
+| `order-service`     | `1.1`   |
+| `payment-service`   | `1.1`   |
 | `apache/kafka`      | `4.1.1` |
 
 As mesmas imagens são utilizadas nos ambientes Docker Compose e Kubernetes.
