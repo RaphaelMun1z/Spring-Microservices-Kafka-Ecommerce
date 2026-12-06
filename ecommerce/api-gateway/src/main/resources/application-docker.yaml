@@ -1,0 +1,9 @@
+services:
+  order:
+    url: http://order-service:8300
+
+  inventory:
+    url: http://inventory-service:8200
+
+  payment:
+    url: http://payment-service:8400

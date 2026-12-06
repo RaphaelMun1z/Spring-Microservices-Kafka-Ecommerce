@@ -1,0 +1,111 @@
+name: ecommerce
+
+include:
+    - infrastructure/kafka/compose.yaml
+	
+services:
+    kafka-init:
+        image: apache/kafka:4.1.1
+
+        depends_on:
+            kafka-broker:
+                condition: service_healthy
+
+        entrypoint: ["/bin/sh", "-c"]
+
+        command:
+            - |
+                set -e
+
+                for topic in order.created inventory.reserved payment.completed
+                do
+                  /opt/kafka/bin/kafka-topics.sh \
+                    --bootstrap-server kafka-broker:29092 \
+                    --create \
+                    --if-not-exists \
+                    --topic "$$topic" \
+                    --partitions 3 \
+                    --replication-factor 1
+                done
+
+        restart: "no"
+
+    api-gateway:
+        image: api-gateway:1.0
+
+        build:
+            context: ./api-gateway
+            dockerfile: Dockerfile
+
+        environment:
+            SPRING_PROFILES_ACTIVE: docker
+
+        ports:
+            - "127.0.0.1:8765:8765"
+
+        depends_on:
+            order-service:
+                condition: service_started
+            inventory-service:
+                condition: service_started
+            payment-service:
+                condition: service_started
+
+        restart: unless-stopped
+
+    inventory-service:
+        image: inventory-service:1.0
+
+        build:
+            context: ./inventory-service
+            dockerfile: Dockerfile
+
+        environment:
+            SPRING_PROFILES_ACTIVE: docker
+
+        expose:
+            - "8200"
+
+        depends_on:
+            kafka-init:
+                condition: service_completed_successfully
+
+        restart: unless-stopped
+
+    order-service:
+        image: order-service:1.0
+
+        build:
+            context: ./order-service
+            dockerfile: Dockerfile
+
+        environment:
+            SPRING_PROFILES_ACTIVE: docker
+
+        expose:
+            - "8300"
+
+        depends_on:
+            kafka-init:
+                condition: service_completed_successfully
+
+        restart: unless-stopped
+
+    payment-service:
+        image: payment-service:1.0
+
+        build:
+            context: ./payment-service
+            dockerfile: Dockerfile
+
+        environment:
+            SPRING_PROFILES_ACTIVE: docker
+
+        expose:
+            - "8400"
+
+        depends_on:
+            kafka-init:
+                condition: service_completed_successfully
+
+        restart: unless-stopped
