@@ -7,6 +7,14 @@ metadata:
 spec:
   replicas: 2
 
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  minReadySeconds: 5
+
   selector:
     matchLabels:
       app: inventory-service
@@ -17,6 +25,7 @@ spec:
         app: inventory-service
 
     spec:
+      terminationGracePeriodSeconds: 60
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -28,7 +37,7 @@ spec:
       containers:
         - name: inventory-service
 
-          image: inventory-service:1.0
+          image: inventory-service:1.1
           imagePullPolicy: IfNotPresent
 
           ports:

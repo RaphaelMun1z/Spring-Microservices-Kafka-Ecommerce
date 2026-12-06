@@ -7,6 +7,14 @@ metadata:
 spec:
   replicas: 3
 
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  minReadySeconds: 5
+
   selector:
     matchLabels:
       app: api-gateway
@@ -17,6 +25,7 @@ spec:
         app: api-gateway
 
     spec:
+      terminationGracePeriodSeconds: 60
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -28,7 +37,7 @@ spec:
       containers:
         - name: api-gateway
 
-          image: api-gateway:1.0
+          image: api-gateway:1.1
           imagePullPolicy: IfNotPresent
 
           ports:

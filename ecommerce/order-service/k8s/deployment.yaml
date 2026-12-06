@@ -7,6 +7,14 @@ metadata:
 spec:
   replicas: 2
 
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  minReadySeconds: 5
+
   selector:
     matchLabels:
       app: order-service
@@ -17,6 +25,7 @@ spec:
         app: order-service
 
     spec:
+      terminationGracePeriodSeconds: 60
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -28,7 +37,7 @@ spec:
       containers:
         - name: order-service
 
-          image: order-service:1.0
+          image: order-service:1.1
           imagePullPolicy: IfNotPresent
 
           ports:
