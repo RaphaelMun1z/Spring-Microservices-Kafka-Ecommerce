@@ -2,7 +2,7 @@ name: ecommerce
 
 include:
     - infrastructure/kafka/compose.yaml
-	
+
 services:
     kafka-init:
         image: apache/kafka:4.1.1
