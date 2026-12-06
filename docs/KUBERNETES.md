@@ -483,6 +483,48 @@ readinessProbe:
 
 O Kafka anuncia seu endereço DNS individual através do Headless Service para evitar depender da disponibilidade do Service ClusterIP durante a verificação de saúde.
 
+
+### Resultados dos testes de balanceamento
+
+Foram realizadas 700 requisições HTTP sequenciais, divididas em sete testes de 100 requisições, com o objetivo de avaliar a distribuição de conexões entre as réplicas das aplicações.
+
+#### Balanceamento externo
+
+| Réplica do API Gateway | Requisições | Percentual |
+| :-------------------- | ----------: | ---------: |
+| api-gateway-577845bf94-g29rv | 40 | 40% |
+| api-gateway-577845bf94-5s6jj | 34 | 34% |
+| api-gateway-577845bf94-snnj6 | 26 | 26% |
+| **Total** | **100** | **100%** |
+
+#### Balanceamento através do API Gateway
+
+| Microsserviço | Réplica 1 | Réplica 2 | Total |
+| :------------ | --------: | --------: | ----: |
+| Inventory | 31 | 69 | 100 |
+| Order | 75 | 25 | 100 |
+| Payment | 41 | 59 | 100 |
+
+#### Balanceamento direto via ClusterIP
+
+| Microsserviço | Réplica 1 | Réplica 2 | Total |
+| :------------ | --------: | --------: | ----: |
+| Inventory | 45 | 55 | 100 |
+| Order | 44 | 56 | 100 |
+| Payment | 56 | 44 | 100 |
+
+#### Análise dos resultados
+
+Todas as réplicas receberam requisições durante os testes, demonstrando o funcionamento do balanceamento externo e interno do Kubernetes.
+
+O balanceamento direto pelos Services ClusterIP apresentou uma distribuição mais uniforme, com desvio médio de 5,7 pontos percentuais em relação à distribuição teórica de 50% por réplica.
+
+Nos testes realizados através do API Gateway, o desvio médio foi de 17,7 pontos percentuais. Essa diferença pode estar relacionada à reutilização de conexões HTTP pelo Spring Cloud Gateway.
+
+O Kubernetes realiza a distribuição de conexões entre os endpoints disponíveis, não garantindo uma distribuição uniforme de requisições HTTP individuais.
+
+Os testes validaram a distribuição de carga entre as réplicas, mas não avaliaram a capacidade máxima de processamento, latência ou desempenho sob carga concorrente.
+
 ## Gerenciamento de recursos
 
 Os recursos computacionais são configurados individualmente para cada container.
