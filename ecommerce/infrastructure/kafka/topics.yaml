@@ -1,0 +1,64 @@
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: kafka-init
+
+spec:
+  backoffLimit: 3
+
+  activeDeadlineSeconds: 600
+
+  template:
+    metadata:
+      labels:
+        app: kafka-init
+
+    spec:
+      restartPolicy: Never
+
+      containers:
+        - name: kafka-init
+
+          image: apache/kafka:4.1.1
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - /bin/sh
+            - -c
+
+          args:
+            - |
+              set -e
+
+              echo "Aguardando Kafka Broker..."
+
+              until /opt/kafka/bin/kafka-topics.sh \
+                --bootstrap-server kafka-broker:9092 \
+                --list > /dev/null 2>&1
+              do
+                sleep 5
+              done
+
+              echo "Kafka Broker disponível."
+
+              for topic in order.created inventory.reserved payment.completed
+              do
+                echo "Criando tópico: $topic"
+
+                /opt/kafka/bin/kafka-topics.sh \
+                  --bootstrap-server kafka-broker:9092 \
+                  --create \
+                  --if-not-exists \
+                  --topic "$topic" \
+                  --partitions 3 \
+                  --replication-factor 1
+              done
+
+              echo "Tópicos disponíveis:"
+
+              /opt/kafka/bin/kafka-topics.sh \
+                --bootstrap-server kafka-broker:9092 \
+                --list
+
+              echo "Provisionamento concluído."
