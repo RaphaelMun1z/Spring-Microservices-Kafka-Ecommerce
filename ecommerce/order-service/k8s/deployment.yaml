@@ -38,7 +38,7 @@ spec:
       containers:
         - name: order-service
 
-          image: order-service:1.1
+          image: order-service:1.2
           imagePullPolicy: IfNotPresent
 
           ports:

@@ -31,7 +31,7 @@ services:
         restart: "no"
 
     api-gateway:
-        image: api-gateway:1.1
+        image: api-gateway:1.2
 
         build:
             context: ./api-gateway
@@ -54,7 +54,7 @@ services:
         restart: unless-stopped
 
     inventory-service:
-        image: inventory-service:1.1
+        image: inventory-service:1.2
 
         build:
             context: ./inventory-service
@@ -73,7 +73,7 @@ services:
         restart: unless-stopped
 
     order-service:
-        image: order-service:1.1
+        image: order-service:1.2
 
         build:
             context: ./order-service
@@ -92,7 +92,7 @@ services:
         restart: unless-stopped
 
     payment-service:
-        image: payment-service:1.1
+        image: payment-service:1.2
 
         build:
             context: ./payment-service

@@ -38,7 +38,7 @@ spec:
       containers:
         - name: inventory-service
 
-          image: inventory-service:1.1
+          image: inventory-service:1.2
           imagePullPolicy: IfNotPresent
 
           ports:
