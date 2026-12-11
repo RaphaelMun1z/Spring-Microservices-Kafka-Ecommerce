@@ -1,0 +1,7 @@
+﻿"Replicas","Pod","CPU","Memoria"
+"1","order-service-78dd8c6cb4-kwhgq","12m","252Mi"
+"2","order-service-78dd8c6cb4-gg7sz","144m","227Mi"
+"2","order-service-78dd8c6cb4-kwhgq","7m","252Mi"
+"3","order-service-78dd8c6cb4-gg7sz","32m","225Mi"
+"3","order-service-78dd8c6cb4-kwhgq","15m","252Mi"
+"3","order-service-78dd8c6cb4-wmxmr","500m","202Mi"

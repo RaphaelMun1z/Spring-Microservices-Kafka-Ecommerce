@@ -1,0 +1,7 @@
+﻿"Replicas","Pod","Requisicoes","Percentual"
+"1","order-service-78dd8c6cb4-kwhgq","1200","100"
+"2","order-service-78dd8c6cb4-gg7sz","600","50"
+"2","order-service-78dd8c6cb4-kwhgq","600","50"
+"3","order-service-78dd8c6cb4-wmxmr","401","33,39"
+"3","order-service-78dd8c6cb4-gg7sz","400","33,31"
+"3","order-service-78dd8c6cb4-kwhgq","400","33,31"

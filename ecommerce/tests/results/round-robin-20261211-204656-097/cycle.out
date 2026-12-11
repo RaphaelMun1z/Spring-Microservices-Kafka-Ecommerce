@@ -1,0 +1,41 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 60      41.00477/s
+    checks_succeeded...: 100.00% 60 out of 60
+    checks_failed......: 0.00%   0 out of 60
+
+    ✓ Order Pod identificado
+    ✓ ciclo de tres Pods
+
+    CUSTOM
+    pod_responses..................: 30     20.502385/s
+
+    HTTP
+    http_req_duration..............: avg=46.65ms min=5.36ms med=50.08ms max=75.52ms p(90)=72.62ms p(95)=73.58ms
+      { expected_response:true }...: avg=46.65ms min=5.36ms med=50.08ms max=75.52ms p(90)=72.62ms p(95)=73.58ms
+    http_req_failed................: 0.00%  0 out of 30
+    http_reqs......................: 30     20.502385/s
+
+    EXECUTION
+    iteration_duration.............: avg=48.75ms min=6.96ms med=50.85ms max=92.46ms p(90)=74.35ms p(95)=76.23ms
+    iterations.....................: 30     20.502385/s
+    vus............................: 1      min=1       max=1
+    vus_max........................: 1      min=1       max=1
+
+    NETWORK
+    data_received..................: 4.4 kB 3.0 kB/s
+    data_sent......................: 2.7 kB 1.8 kB/s
+
+
+
