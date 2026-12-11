@@ -1,9 +1,20 @@
+spring:
+  cloud:
+    kubernetes:
+      discovery:
+        include-not-ready-addresses: false
+      loadbalancer:
+        mode: POD
+    loadbalancer:
+      cache:
+        enabled: false
+
 services:
   order:
-    url: http://order-service:8300
+    url: lb://order-service
 
   inventory:
-    url: http://inventory-service:8200
+    url: lb://inventory-service
 
   payment:
-    url: http://payment-service:8400
+    url: lb://payment-service
