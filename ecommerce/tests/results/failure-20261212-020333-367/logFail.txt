@@ -1,0 +1,31 @@
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 2401    20.000475/s
+    checks_succeeded...: 100.00% 2401 out of 2401
+    checks_failed......: 0.00%   0 out of 2401
+
+    ✓ Order Pod identificado
+
+    CUSTOM
+    pod_responses..................: 2401   20.000475/s
+
+    HTTP
+    http_req_duration..............: avg=24.78ms min=2.26ms med=22.27ms max=151.24ms p(90)=50.67ms p(95)=58.36ms
+      { expected_response:true }...: avg=24.78ms min=2.26ms med=22.27ms max=151.24ms p(90)=50.67ms p(95)=58.36ms
+    http_req_failed................: 0.00%  0 out of 2401
+    http_reqs......................: 2401   20.000475/s
+
+    EXECUTION
+    iteration_duration.............: avg=25.08ms min=2.26ms med=22.76ms max=151.24ms p(90)=50.86ms p(95)=58.54ms
+    iterations.....................: 2401   20.000475/s
+    vus............................: 0      min=0         max=2 
+    vus_max........................: 20     min=20        max=20
+
+    NETWORK
+    data_received..................: 351 kB 2.9 kB/s
+    data_sent......................: 214 kB 1.8 kB/s
+
+
+
