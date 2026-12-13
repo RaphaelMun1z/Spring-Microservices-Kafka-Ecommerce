@@ -1,86 +1,153 @@
+# Versão da API utilizada para Deployments.
 apiVersion: apps/v1
+
+# Tipo de recurso do Kubernetes.
 kind: Deployment
 
 metadata:
+  # Nome do Deployment.
   name: payment-service
 
 spec:
+  # Quantidade inicial desejada de Pods.
   replicas: 1
 
+  # Estratégia de atualização da aplicação.
   strategy:
+    # Substitui os Pods antigos gradualmente.
     type: RollingUpdate
     rollingUpdate:
+      # Permite um Pod adicional durante a atualização.
       maxSurge: 1
+
+      # Mantém a quantidade desejada de Pods disponíveis durante a atualização.
       maxUnavailable: 0
 
+  # Tempo que um Pod deve permanecer Ready para ser considerado disponível.
   minReadySeconds: 5
 
+  # Identifica os Pods associados ao Deployment pelas labels.
   selector:
     matchLabels:
       app: payment-service
 
+  # Modelo de configuração utilizado na criação de cada Pod.
   template:
     metadata:
+      # Labels atribuídas aos Pods criados.
       labels:
         app: payment-service
 
     spec:
+      # Tempo de até 60 segundos para a aplicação finalizar suas operações
+      # antes que o Kubernetes force seu encerramento.
       terminationGracePeriodSeconds: 60
+
+      # Regras utilizadas pelo kube-scheduler para distribuir os Pods.
       topologySpreadConstraints:
+        # Diferença máxima de um Pod entre Nodes elegíveis no agendamento.
         - maxSkew: 1
+
+          # Define qual label dos Nodes será usada para distribuir os Pods.
+          # Neste caso, a distribuição ocorre entre diferentes Nodes.
           topologyKey: kubernetes.io/hostname
+
+          # Impede o agendamento caso a regra de distribuição seja violada.
           whenUnsatisfiable: DoNotSchedule
+
+          # Considera na distribuição apenas Nodes com restrições toleradas pelo Pod.
           nodeTaintsPolicy: Honor
+
+          # Identifica quais Pods serão considerados na distribuição.
           labelSelector:
             matchLabels:
               app: payment-service
 
+      # Containers que serão executados dentro de cada Pod.
       containers:
         - name: payment-service
 
+          # Imagem Docker utilizada pelo container.
           image: payment-service:1.2
+
+          # Busca a imagem somente se ela não existir no Node.
           imagePullPolicy: IfNotPresent
 
           ports:
+            # Nome utilizado para referenciar a porta.
             - name: http
+
+              # Porta utilizada pela aplicação dentro do container.
               containerPort: 8400
 
+          # Variáveis de ambiente do container.
           env:
+            # Ativa o perfil Kubernetes do Spring Boot.
             - name: SPRING_PROFILES_ACTIVE
               value: "k8s"
 
+            # Configura a memória heap inicial (128 MiB) e máxima (256 MiB).
             - name: JAVA_TOOL_OPTIONS
               value: "-Xms128m -Xmx256m"
 
+          # Configuração de recursos computacionais por container.
           resources:
+            # Recursos solicitados, considerados no agendamento do Pod.
             requests:
-              cpu: "100m"
-              memory: "256Mi"
+              cpu: "100m"     # 10% de um núcleo de CPU.
+              memory: "256Mi" # 256 MiB de memória.
 
+            # Limites individuais de consumo do container.
             limits:
-              cpu: "500m"
-              memory: "512Mi"
+              cpu: "500m"     # 50% de um núcleo de CPU.
+              memory: "512Mi" # 512 MiB de memória.
 
+          # Verifica se a aplicação conseguiu inicializar.
+          # Enquanto não obtiver sucesso, as outras probes não executam.
           startupProbe:
             httpGet:
+              # Endpoint consultado pelo kubelet.
               path: /actuator/health/liveness
               port: http
+
+            # Intervalo de 10 segundos entre verificações.
             periodSeconds: 10
+
+            # Tempo máximo de espera pela resposta.
             timeoutSeconds: 3
+
+            # Reinicia o container após 30 falhas consecutivas.
             failureThreshold: 30
 
+          # Verifica se a aplicação está pronta para receber requisições.
+          # Uma falha persistente retira o Pod dos destinos disponíveis.
+          # Não reinicia o container.
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
               port: http
+
+            # Intervalo de 10 segundos entre verificações.
             periodSeconds: 10
+
+            # Tempo máximo de espera pela resposta.
             timeoutSeconds: 3
+
+            # Marca o Pod como NotReady após 3 falhas consecutivas.
             failureThreshold: 3
 
+          # Verifica se a aplicação continua funcionando corretamente.
+          # Reinicia o container caso apresente falhas consecutivas.
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
               port: http
+
+            # Intervalo de 15 segundos entre verificações.
             periodSeconds: 15
+
+            # Tempo máximo de espera pela resposta.
             timeoutSeconds: 3
+
+            # Reinicia o container após 3 falhas consecutivas.
             failureThreshold: 3

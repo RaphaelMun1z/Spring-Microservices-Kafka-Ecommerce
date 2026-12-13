@@ -1,27 +1,62 @@
+# Versão da API utilizada para ServiceAccounts.
 apiVersion: v1
+
+# Define uma identidade para os Pods dentro do Kubernetes.
 kind: ServiceAccount
+
 metadata:
+  # Nome da identidade referenciada no deployment.yaml do Gateway.
   name: api-gateway
+
 ---
+
+# Versão da API utilizada para recursos de controle de acesso (RBAC).
 apiVersion: rbac.authorization.k8s.io/v1
+
+# Define um conjunto de permissões dentro do namespace.
 kind: Role
+
 metadata:
+  # Nome do conjunto de permissões.
   name: api-gateway-discovery
+
+# Regras de acesso aos recursos do Kubernetes.
 rules:
+  # Grupo principal da API do Kubernetes (core).
   - apiGroups: [""]
+
+    # Permite consultar Services e seus Endpoints.
     resources: ["services", "endpoints"]
+
+    # Permite consultar, listar e acompanhar alterações nos recursos.
     verbs: ["get", "list", "watch"]
+
   - apiGroups: [""]
+
+    # Permite consultar informações de Pods específicos.
     resources: ["pods"]
+
+    # Permite consultar individualmente um recurso.
     verbs: ["get"]
+
 ---
+
+# Versão da API utilizada para recursos de controle de acesso (RBAC).
 apiVersion: rbac.authorization.k8s.io/v1
+
+# Associa um conjunto de permissões a uma identidade.
 kind: RoleBinding
+
 metadata:
+  # Nome da associação de permissões.
   name: api-gateway-discovery
+
+# Identidade que receberá as permissões.
 subjects:
   - kind: ServiceAccount
     name: api-gateway
+
+# Conjunto de permissões que será atribuído à identidade.
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role

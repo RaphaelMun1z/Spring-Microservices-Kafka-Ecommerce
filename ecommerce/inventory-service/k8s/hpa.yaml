@@ -1,37 +1,72 @@
+# Versão da API utilizada para HPAs.
 apiVersion: autoscaling/v2
+
+# Tipo de recurso do Kubernetes.
 kind: HorizontalPodAutoscaler
 
 metadata:
+  # Nome do HPA.
   name: inventory-service
 
 spec:
+  # Identifica o Deployment que será escalonado pelo HPA.
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
     name: inventory-service
 
+  # Quantidade mínima de réplicas.
   minReplicas: 1
+
+  # Quantidade máxima de réplicas.
   maxReplicas: 2
 
+  # Métricas utilizadas para decidir a quantidade de réplicas.
   metrics:
+    # Utiliza um recurso computacional como métrica.
     - type: Resource
       resource:
+        # Monitora o consumo de CPU.
         name: cpu
         target:
+          # Calcula o percentual de consumo em relação ao request.
           type: Utilization
+
+          # Define a utilização média desejada de CPU em 70% do request.
           averageUtilization: 70
 
+  # Regras de comportamento do escalonamento automático.
   behavior:
+
+    # Configura o aumento da quantidade de réplicas.
     scaleUp:
+      # Permite aumentar as réplicas sem uma janela de estabilização.
       stabilizationWindowSeconds: 0
+
+      # Políticas que limitam a velocidade do escalonamento.
       policies:
+        # Define o escalonamento em quantidade de Pods.
         - type: Pods
+
+          # Permite adicionar uma réplica por período.
           value: 1
+
+          # Limita o aumento a uma réplica a cada 30 segundos.
           periodSeconds: 30
 
+    # Configura a redução da quantidade de réplicas.
     scaleDown:
+      # Considera a maior recomendação de réplicas dos últimos 5 minutos
+      # para evitar reduções provocadas por quedas momentâneas de consumo.
       stabilizationWindowSeconds: 300
+
+      # Políticas que limitam a velocidade do escalonamento.
       policies:
+        # Define o escalonamento em quantidade de Pods.
         - type: Pods
+
+          # Permite remover uma réplica por período.
           value: 1
+
+          # Limita a redução a uma réplica a cada 60 segundos.
           periodSeconds: 60

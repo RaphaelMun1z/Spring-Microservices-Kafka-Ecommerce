@@ -1,19 +1,34 @@
+# Versão da API utilizada para Services.
 apiVersion: v1
+
+# Tipo de recurso do Kubernetes.
 kind: Service
 
 metadata:
+  # Nome do Service, utilizado para sua identificação e descoberta.
   name: api-gateway
 
 spec:
+  # Disponibiliza o serviço externamente por meio de um balanceador de carga.
   type: LoadBalancer
 
+  # Identifica os Pods associados ao Service pelas labels.
   selector:
     app: api-gateway
 
+  # Permite encaminhar requisições externas para Pods de qualquer Node do cluster.
   externalTrafficPolicy: Cluster
 
+  # Configuração das portas do Service.
   ports:
+    # Nome utilizado para identificar a porta do Service.
     - name: http
+
+      # Porta disponibilizada pelo Service.
       port: 8765
+
+      # Referência à porta nomeada "http" no container.
       targetPort: http
+
+      # Protocolo de transporte utilizado na comunicação.
       protocol: TCP

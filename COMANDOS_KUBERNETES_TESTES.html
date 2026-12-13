@@ -57,24 +57,144 @@ while ($true) {
 <div class="code-block"><div class="code-toolbar"><span>PowerShell</span><button type="button" class="copy-code" aria-label="Copiar código"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>kubectl patch hpa api-gateway --type=merge --patch &quot;spec: {minReplicas: 1, maxReplicas: 1}&quot;</code></pre></div>
 <h3>Fixar réplicas do Order Service (1, 2 ou 3; aguardar Pods prontos)</h3>
 <div class="code-block"><div class="code-toolbar"><span>PowerShell</span><button type="button" class="copy-code" aria-label="Copiar código"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>kubectl patch hpa order-service --type=merge --patch &quot;spec: {minReplicas: 1, maxReplicas: 1}&quot;</code></pre></div>
-<h3>Executar 100 requisições sequenciais em cada cenário (Minikube Tunnel ativo)</h3>
-<div class="code-block"><div class="code-toolbar"><span>PowerShell</span><button type="button" class="copy-code" aria-label="Copiar código"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>$url = &quot;http://localhost:8765/api/orders/instance&quot;
-$cronometro = [System.Diagnostics.Stopwatch]::StartNew()
-$latencias = @(1..100 | ForEach-Object {
-    $tempo = curl.exe -fsS --max-time 3 -o NUL -w &#x27;%{time_total}&#x27; $url
-    if ($LASTEXITCODE -eq 0) {
-        [double]::Parse($tempo, [Globalization.CultureInfo]::InvariantCulture) * 1000
-    }
-})
-$cronometro.Stop()
+<h3>Executar aquecimento de 15 segundos e 1.000 requisições com 10 processos concorrentes (Minikube Tunnel ativo)</h3>
+<div class="code-block"><div class="code-toolbar"><span>PowerShell</span><button type="button" class="copy-code" aria-label="Copiar código"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>&amp; {
+    $url = &quot;http://localhost:8765/api/orders/instance&quot;
+    $concorrencia = 10
+    $requisicoesPorProcesso = 100
+    $aquecimento = 15
 
-&quot;Requisicoes bem-sucedidas: $($latencias.Count)&quot;
-&quot;Falhas: $(100 - $latencias.Count)&quot;
-&quot;Tempo total: $([math]::Round($cronometro.Elapsed.TotalSeconds, 2)) s&quot;
-if ($latencias.Count -gt 0) {
-    &quot;Latencia media HTTP: $([math]::Round(($latencias | Measure-Object -Average).Average, 2)) ms&quot;
-}
-&quot;Throughput: $([math]::Round($latencias.Count / $cronometro.Elapsed.TotalSeconds, 2)) req/s&quot;</code></pre></div>
+    $pasta = Join-Path ([IO.Path]::GetTempPath()) (&quot;ecommerce-&quot; + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $pasta | Out-Null
+    $jobs = @()
+
+    function Wait-Fase($fase) {
+        $limite = [DateTime]::UtcNow.AddSeconds(120)
+        while (@(Get-ChildItem -LiteralPath $pasta -Filter &quot;$fase-*.ready&quot;).Count -lt $concorrencia) {
+            if (@($jobs | Where-Object { $_.State -in &#x27;Failed&#x27;, &#x27;Stopped&#x27;, &#x27;Completed&#x27; }).Count -gt 0) {
+                throw &quot;Falha na fase $fase. Verifique os Pods e a conectividade.&quot;
+            }
+            if ([DateTime]::UtcNow -gt $limite) {
+                throw &quot;Tempo limite excedido na fase $fase.&quot;
+            }
+            Start-Sleep -Milliseconds 50
+        }
+    }
+
+    try {
+        foreach ($ii in 1..$concorrencia) {
+            $jobs += Start-Job -ArgumentList $url, $requisicoesPorProcesso, $aquecimento, $pasta, $ii -ScriptBlock {
+                param($url, $quantidade, $aquecimento, $pasta, $id)
+
+                Add-Type -AssemblyName System.Net.Http
+                $client = New-Object System.Net.Http.HttpClient
+                $client.Timeout = [TimeSpan]::FromSeconds(3)
+
+                function Wait-Sinal($nome) {
+                    while (-not (Test-Path -LiteralPath (Join-Path $pasta $nome))) {
+                        Start-Sleep -Milliseconds 25
+                    }
+                }
+
+                function Invoke-Requisicao {
+                    $inicio = [DateTime]::UtcNow
+                    $cronometro = [Diagnostics.Stopwatch]::StartNew()
+                    $resposta = $null
+                    $sucesso = $false
+
+                    try {
+                        $resposta = $client.GetAsync($url).GetAwaiter().GetResult()
+                        $pod = $resposta.Content.ReadAsStringAsync().GetAwaiter().GetResult().Trim()
+                        $sucesso = ([int]$resposta.StatusCode -eq 200 -and
+                                    $pod -match &#x27;^order-service-[a-z0-9-]+$&#x27;)
+                    } catch {
+                        $sucesso = $false
+                    } finally {
+                        $cronometro.Stop()
+                        $fim = [DateTime]::UtcNow
+                        if ($null -ne $resposta) {
+                            $resposta.Dispose()
+                        }
+                    }
+
+                    [PSCustomObject]@{
+                        Inicio   = $inicio
+                        Fim      = $fim
+                        Sucesso  = $sucesso
+                        Latencia = $cronometro.Elapsed.TotalMilliseconds
+                    }
+                }
+
+                try {
+                    [IO.File]::WriteAllText((Join-Path $pasta &quot;inicio-$id.ready&quot;), &#x27;&#x27;)
+                    Wait-Sinal &#x27;aquecer&#x27;
+
+                    # Aquecimento: resultados nao entram na medicao.
+                    $relogio = [Diagnostics.Stopwatch]::StartNew()
+                    $falhasAquecimento = 0
+                    while ($relogio.Elapsed.TotalSeconds -lt $aquecimento) {
+                        $amostra = Invoke-Requisicao
+                        if (-not $amostra.Sucesso) { $falhasAquecimento++ }
+                    }
+                    if ($falhasAquecimento -gt 0) {
+                        throw &quot;Aquecimento com $falhasAquecimento falha(s).&quot;
+                    }
+
+                    [IO.File]::WriteAllText((Join-Path $pasta &quot;medicao-$id.ready&quot;), &#x27;&#x27;)
+                    Wait-Sinal &#x27;medir&#x27;
+
+                    # Medicao: mesmo processo, mesmo cliente HTTP.
+                    for ($jj = 0; $jj -lt $quantidade; $jj++) {
+                        Invoke-Requisicao
+                    }
+                } finally {
+                    $client.Dispose()
+                }
+            } -ErrorAction Stop
+        }
+
+        Wait-Fase &#x27;inicio&#x27;
+        Write-Host &quot;Aquecimento: $aquecimento segundos...&quot;
+        [IO.File]::WriteAllText((Join-Path $pasta &#x27;aquecer&#x27;), &#x27;&#x27;)
+
+        Wait-Fase &#x27;medicao&#x27;
+        $total = $concorrencia * $requisicoesPorProcesso
+        Write-Host &quot;Medicao: $total requisicoes...&quot;
+        [IO.File]::WriteAllText((Join-Path $pasta &#x27;medir&#x27;), &#x27;&#x27;)
+
+        $jobs | Wait-Job | Out-Null
+        $resultados = @($jobs | Receive-Job -ErrorAction Stop)
+
+        if ($resultados.Count -ne $total) {
+            throw &quot;Teste incompleto: $($resultados.Count) de $total requisicoes registradas.&quot;
+        }
+
+        $sucessos = @($resultados | Where-Object { $_.Sucesso })
+        $falhas = $total - $sucessos.Count
+        $inicio = ($resultados | Sort-Object Inicio | Select-Object -First 1).Inicio
+        $fim = ($resultados | Sort-Object Fim -Descending | Select-Object -First 1).Fim
+        $tempo = ($fim - $inicio).TotalSeconds
+        $media = &#x27;N/A&#x27;
+
+        if ($sucessos.Count -gt 0) {
+            $media = [Math]::Round(($sucessos | Measure-Object Latencia -Average).Average, 2)
+        }
+
+        Write-Host &quot;`n=== RESULTADOS DE DESEMPENHO ===&quot;
+        [PSCustomObject]@{
+            &#x27;Sucessos&#x27;            = $sucessos.Count
+            &#x27;Falhas&#x27;              = $falhas
+            &#x27;Tempo total (s)&#x27;     = [Math]::Round($tempo, 2)
+            &#x27;Latencia media (ms)&#x27; = $media
+            &#x27;Throughput (req/s)&#x27;  = [Math]::Round($sucessos.Count / $tempo, 2)
+        } | Format-Table -AutoSize
+    } finally {
+        if ($jobs.Count -gt 0) {
+            $jobs | Remove-Job -Force -ErrorAction SilentlyContinue
+        }
+        Remove-Item -LiteralPath $pasta -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}</code></pre></div>
 <h3>Restaurar os limites originais dos HPAs</h3>
 <div class="code-block"><div class="code-toolbar"><span>PowerShell</span><button type="button" class="copy-code" aria-label="Copiar código"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>kubectl patch hpa order-service --type=merge --patch &quot;spec: {minReplicas: 1, maxReplicas: 3}&quot;
 kubectl patch hpa api-gateway --type=merge --patch &quot;spec: {minReplicas: 1, maxReplicas: 2}&quot;</code></pre></div>
