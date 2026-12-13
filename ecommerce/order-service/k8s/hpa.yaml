@@ -10,7 +10,7 @@ spec:
     kind: Deployment
     name: order-service
 
-  minReplicas: 2
+  minReplicas: 1
   maxReplicas: 3
 
   metrics:

@@ -1,0 +1,144 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "Order Pod identificado": {
+                "id": "229ab232d4f1f6612eaa48e468d129e4",
+                "passes": 30,
+                "fails": 0,
+                "name": "Order Pod identificado",
+                "path": "::Order Pod identificado"
+            },
+            "ciclo de tres Pods": {
+                "name": "ciclo de tres Pods",
+                "path": "::ciclo de tres Pods",
+                "id": "d294a3573c79277d847f0625016e8d54",
+                "passes": 30,
+                "fails": 0
+            }
+        }
+    },
+    "metrics": {
+        "http_req_tls_handshaking": {
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0
+        },
+        "http_reqs": {
+            "count": 30,
+            "rate": 5.686074337688905
+        },
+        "http_req_receiving": {
+            "avg": 22.74862,
+            "min": 0,
+            "med": 38.7823,
+            "max": 44.8794,
+            "p(90)": 42.97245,
+            "p(95)": 43.553145
+        },
+        "data_sent": {
+            "rate": 506.0606160543125,
+            "count": 2670
+        },
+        "http_req_duration": {
+            "avg": 171.21249333333338,
+            "min": 62.0668,
+            "med": 134.76935,
+            "max": 805.5128,
+            "p(90)": 219.0833400000001,
+            "p(95)": 416.5721349999993
+        },
+        "http_req_duration{expected_response:true}": {
+            "med": 134.76935,
+            "max": 805.5128,
+            "p(90)": 219.0833400000001,
+            "p(95)": 416.5721349999993,
+            "avg": 171.21249333333338,
+            "min": 62.0668
+        },
+        "http_req_waiting": {
+            "avg": 148.4638733333333,
+            "min": 40.7636,
+            "med": 101.98655,
+            "max": 805.5128,
+            "p(90)": 216.4124100000001,
+            "p(95)": 416.5721349999993
+        },
+        "http_req_sending": {
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0
+        },
+        "checks": {
+            "passes": 60,
+            "fails": 0,
+            "thresholds": {
+                "rate==1": false
+            },
+            "value": 1
+        },
+        "http_req_connecting": {
+            "avg": 0.13014,
+            "min": 0,
+            "med": 0,
+            "max": 3.9042,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "iteration_duration": {
+            "avg": 175.79658333333333,
+            "min": 66.2327,
+            "med": 139.54775,
+            "max": 812.8193,
+            "p(90)": 220.2020400000001,
+            "p(95)": 418.1600299999993
+        },
+        "pod_responses": {
+            "count": 30,
+            "rate": 5.686074337688905
+        },
+        "data_received": {
+            "count": 4380,
+            "rate": 830.1668533025801
+        },
+        "http_req_failed": {
+            "fails": 30,
+            "passes": 0,
+            "thresholds": {
+                "rate==0": false
+            },
+            "value": 0
+        },
+        "http_req_blocked": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.14812666666666668,
+            "min": 0,
+            "med": 0,
+            "max": 4.4438
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 1
+        },
+        "vus_max": {
+            "value": 1,
+            "min": 1,
+            "max": 1
+        },
+        "iterations": {
+            "count": 30,
+            "rate": 5.686074337688905
+        }
+    }
+}

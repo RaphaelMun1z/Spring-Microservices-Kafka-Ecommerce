@@ -1,0 +1,20 @@
+PODS: 1
+Requisicoes bem-sucedidas: 100
+Falhas: 0
+Tempo total: 9.89 s
+Latencia media HTTP: 83.8 ms
+Throughput: 10.11 req/s
+
+PODS: 2
+Requisicoes bem-sucedidas: 100
+Falhas: 0
+Tempo total: 9.08 s
+Latencia media HTTP: 74.76 ms
+Throughput: 11.02 req/s
+
+PODS: 3
+Requisicoes bem-sucedidas: 100
+Falhas: 0
+Tempo total: 8.67 s
+Latencia media HTTP: 66.71 ms
+Throughput: 11.53 req/s

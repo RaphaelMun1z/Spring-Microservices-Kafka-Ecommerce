@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teste de desempenho — Order Service</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f6f7f9; color: #1f2937; font: 15px/1.5 system-ui, sans-serif; }
+    main { max-width: 1000px; margin: 56px auto; padding: 0 24px; }
+    h1 { font-size: 25px; margin: 0 0 5px; font-weight: 650; }
+    p { color: #64748b; margin: 0 0 24px; }
+    .table-wrap { overflow-x: auto; border: 1px solid #dce1e7; border-radius: 6px; background: white; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; table-layout: fixed; }
+    th, td { padding: 15px 16px; border-bottom: 1px solid #e2e6eb; text-align: center; }
+    thead th { background: #eef1f5; font-size: 14px; }
+    th:first-child { width: 37%; text-align: left; }
+    tbody th { font-weight: 500; }
+    tbody tr:last-child > * { border-bottom: 0; }
+    input { width: 100%; min-width: 0; padding: 10px 8px; font: inherit; color: inherit; background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center; font-variant-numeric: tabular-nums; }
+    input:focus { outline: 2px solid #2563eb; outline-offset: 1px; }
+    input::placeholder { color: #a0a8b5; }
+    .chart-card { margin-top: 24px; padding: 22px; border: 1px solid #dce1e7; border-radius: 6px; background: #fff; }
+    .chart-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    h2 { margin: 0; font-size: 18px; font-weight: 650; }
+    select { max-width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+    select:focus { outline: 2px solid #2563eb; outline-offset: 1px; }
+    #grafico { width: 100%; display: block; margin-top: 16px; overflow: visible; font: 13px system-ui, sans-serif; }
+    #estado-grafico { margin: 8px 0 0; font-size: 13px; }
+    @media (max-width: 600px) { main { margin: 24px auto; padding: 0 12px; } .chart-card { padding: 14px; } #grafico { font-size: 16px; } }
+    @media print { body { background: #fff; } main { margin: 0; padding: 0; } .table-wrap { overflow: visible; } input { border: none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Teste de desempenho</h1>
+    <p>Order Service · 100 requisições por cenário</p>
+    <div class="table-wrap">
+      <table aria-label="Comparação dos resultados de desempenho">
+        <thead>
+          <tr><th scope="col">Métrica</th><th scope="col">1 réplica (Pod)</th><th scope="col">2 réplicas (Pods)</th><th scope="col">3 réplicas (Pods)</th></tr>
+        </thead>
+        <tbody id="resultados"></tbody>
+      </table>
+    </div>
+    <section class="chart-card" aria-labelledby="titulo-grafico">
+      <div class="chart-header">
+        <h2 id="titulo-grafico">Comparação dos cenários</h2>
+        <select id="metrica-grafico" aria-label="Métrica do gráfico">
+          <option value="sucessos">Requisições bem-sucedidas</option>
+          <option value="falhas">Falhas</option>
+          <option value="tempo">Tempo total (s)</option>
+          <option value="latencia" selected>Latência média HTTP (ms)</option>
+          <option value="throughput">Throughput (req/s)</option>
+        </select>
+      </div>
+      <svg id="grafico" viewBox="0 0 760 300" role="img" aria-label="Gráfico comparativo de desempenho"></svg>
+      <p id="estado-grafico" aria-live="polite"></p>
+    </section>
+  </main>
+  <script>
+    const metricas = [
+      ['sucessos', 'Requisições bem-sucedidas', 'numeric'],
+      ['falhas', 'Falhas', 'numeric'],
+      ['tempo', 'Tempo total (s)', 'decimal'],
+      ['latencia', 'Latência média HTTP (ms)', 'decimal'],
+      ['throughput', 'Throughput (req/s)', 'decimal']
+    ];
+    const tabela = document.getElementById('resultados');
+    const campos = {};
+    const seletor = document.getElementById('metrica-grafico');
+    const grafico = document.getElementById('grafico');
+    const estado = document.getElementById('estado-grafico');
+    for (const [chave, nome, modo] of metricas) {
+      const linha = tabela.insertRow();
+      const titulo = document.createElement('th');
+      titulo.scope = 'row';
+      titulo.textContent = nome;
+      linha.appendChild(titulo);
+      for (let ii = 1; ii <= 3; ii++) {
+        const campo = document.createElement('input');
+        campo.type = 'text';
+        campo.inputMode = modo;
+        campo.placeholder = '—';
+        campo.setAttribute('aria-label', `${nome} — ${ii} ${ii === 1 ? 'réplica' : 'réplicas'}`);
+        const id = `desempenho-order:${chave}:${ii}`;
+        try { campo.value = localStorage.getItem(id) || ''; } catch (_) {}
+        campos[`${chave}:${ii}`] = campo;
+        campo.addEventListener('input', () => {
+          try { localStorage.setItem(id, campo.value); } catch (_) {}
+          atualizarGrafico();
+        });
+        linha.insertCell().appendChild(campo);
+      }
+    }
+
+    const unidades = { sucessos: '', falhas: '', tempo: ' s', latencia: ' ms', throughput: ' req/s' };
+    const cores = ['#64748b', '#2563eb', '#0f766e'];
+    const formato = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+    function lerNumero(texto) {
+      const valor = texto.trim();
+      if (!/^\d+(?:[.,]\d+)?$/.test(valor)) return null;
+      const numero = Number(valor.replace(',', '.'));
+      return Number.isFinite(numero) && numero >= 0 ? numero : null;
+    }
+    function elementoSvg(tag, atributos, texto) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [chave, valor] of Object.entries(atributos)) el.setAttribute(chave, valor);
+      if (texto !== undefined) el.textContent = texto;
+      grafico.appendChild(el);
+      return el;
+    }
+    function passoEscala(maximo) {
+      if (maximo === 0) return 1;
+      const bruto = maximo / 4;
+      const potencia = 10 ** Math.floor(Math.log10(bruto));
+      return ([1, 2, 2.5, 5, 10].find(n => n * potencia >= bruto) || 10) * potencia;
+    }
+    function atualizarGrafico() {
+      const chave = seletor.value;
+      const valores = [1, 2, 3].map(ii => lerNumero(campos[`${chave}:${ii}`].value));
+      const validos = valores.filter(v => v !== null);
+      const unidade = unidades[chave];
+      const nome = seletor.options[seletor.selectedIndex].text;
+      grafico.replaceChildren();
+      grafico.setAttribute('aria-label', nome + ': ' + valores.map((v, i) => `${i + 1} réplica(s): ${v === null ? 'não informado' : formato.format(v) + unidade}`).join('; '));
+      if (!validos.length) {
+        elementoSvg('text', { x: 380, y: 145, 'text-anchor': 'middle', fill: '#64748b' }, 'Preencha a tabela para visualizar a comparação.');
+        estado.textContent = 'Nenhum resultado informado para esta métrica.';
+        return;
+      }
+      const maior = Math.max(...validos);
+      const passo = passoEscala(maior);
+      const teto = maior === 0 ? 4 : Math.ceil(maior / passo) * passo;
+      const esquerda = 92, direita = 720, topo = 34, base = 248;
+      const altura = base - topo;
+      const marcas = Math.round(teto / passo);
+      for (let ii = 0; ii <= marcas; ii++) {
+        const valor = ii * passo;
+        const y = base - valor / teto * altura;
+        elementoSvg('line', { x1: esquerda, x2: direita, y1: y, y2: y, stroke: '#e2e6eb' });
+        elementoSvg('text', { x: esquerda - 12, y: y + 4, 'text-anchor': 'end', fill: '#64748b' }, formato.format(valor));
+      }
+      valores.forEach((valor, ii) => {
+        const x = esquerda + (direita - esquerda) * (ii + .5) / 3;
+        if (valor !== null) {
+          const h = valor / teto * altura;
+          elementoSvg('rect', { x: x - 44, y: base - Math.max(h, 2), width: 88, height: Math.max(h, 2), rx: 3, fill: cores[ii] });
+          elementoSvg('text', { x, y: base - Math.max(h, 2) - 9, 'text-anchor': 'middle', fill: '#1f2937', 'font-weight': 650 }, formato.format(valor) + unidade);
+        } else {
+          elementoSvg('text', { x, y: base - 12, 'text-anchor': 'middle', fill: '#94a3b8' }, 'Sem dados');
+        }
+        elementoSvg('text', { x, y: base + 27, 'text-anchor': 'middle', fill: '#475569' }, `${ii + 1} ${ii === 0 ? 'réplica' : 'réplicas'}`);
+      });
+      estado.textContent = validos.length < 3 ? `${validos.length} de 3 cenários preenchidos para esta métrica.` : '3 cenários preenchidos.';
+    }
+    seletor.addEventListener('change', atualizarGrafico);
+    atualizarGrafico();
+  </script>
+</body>
+</html>
