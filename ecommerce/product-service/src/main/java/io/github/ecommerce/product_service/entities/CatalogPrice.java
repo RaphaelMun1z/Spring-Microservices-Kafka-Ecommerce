@@ -4,6 +4,13 @@ import jakarta.persistence.*;
 import io.github.ecommerce.product_service.exceptions.models.BusinessException;
 import java.math.RoundingMode;
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 
 @Entity
 @Table(name = "catalog_prices")
@@ -27,10 +34,68 @@ public class CatalogPrice {
     @Column(length = 100)
     private String categoryId;
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "catalog_product_additional_categories", joinColumns = @JoinColumn(name = "product_id"))
+    @Column(name = "category_id", nullable = false, length = 100)
+    private Set<String> additionalCategoryIds = new HashSet<>();
+
+    @Column(length = 100)
+    private String familyId;
+    @Column(length = 160)
+    private String brand;
+    private Integer weightGrams;
+    private Integer lengthMm;
+    private Integer widthMm;
+    private Integer heightMm;
+    @Column(length = 8)
+    private String ncm;
+    @Column(length = 14)
+    private String gtin;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "catalog_sku_attributes", joinColumns = @JoinColumn(name = "product_id"))
+    @MapKeyColumn(name = "attribute_name", length = 80)
+    @Column(name = "attribute_value", nullable = false, length = 160)
+    private Map<String, String> attributes = new HashMap<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "catalog_sku_images", joinColumns = @JoinColumn(name = "product_id"))
+    @OrderColumn(name = "image_position")
+    @Column(name = "image_url", nullable = false, length = 2048)
+    private List<String> imageUrls = new ArrayList<>();
+
     protected CatalogPrice() {}
 
     public String getCategoryId() { return categoryId; }
-    public void assignCategory(String categoryId) { this.categoryId = categoryId; }
+    public List<String> getCategoryIds() {
+        return Stream.concat(Stream.ofNullable(categoryId), additionalCategoryIds.stream().sorted()).distinct().toList();
+    }
+
+    public void assignCategories(List<String> categoryIds) {
+        categoryId = categoryIds.isEmpty() ? null : categoryIds.getFirst();
+        additionalCategoryIds.clear();
+        additionalCategoryIds.addAll(categoryIds);
+        additionalCategoryIds.remove(categoryId);
+    }
+
+    public SkuDetails getSku() {
+        return new SkuDetails(familyId, brand, weightGrams, lengthMm, widthMm, heightMm, ncm, gtin, attributes, imageUrls);
+    }
+
+    public void updateSku(SkuDetails details) {
+        familyId = details.familyId();
+        brand = details.brand();
+        weightGrams = details.weightGrams();
+        lengthMm = details.lengthMm();
+        widthMm = details.widthMm();
+        heightMm = details.heightMm();
+        ncm = details.ncm();
+        gtin = details.gtin();
+        attributes.clear();
+        attributes.putAll(details.attributes());
+        imageUrls.clear();
+        imageUrls.addAll(details.imageUrls());
+    }
 
     public CatalogPrice(String productId, BigDecimal unitPrice) {
         if (productId == null || productId.isBlank() || productId.length() > 100) {

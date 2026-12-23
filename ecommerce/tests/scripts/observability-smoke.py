@@ -58,7 +58,7 @@ def verify_targets(services):
                 for sample in samples if math.isfinite(float(sample["value"][1]))}
     assert services.keys() <= observed, f"Metricas HTTP ausentes: {sorted(services.keys() - observed)}"
     for metric in ("ecommerce_saga_outbox_pending", "ecommerce_saga_outbox_retry_pending",
-                   "ecommerce_saga_outbox_oldest_seconds", "kafka_consumer_fetch_manager_records_lag_max",
+                   "ecommerce_saga_outbox_oldest_seconds", "kafka_consumer_fetch_manager_records_lag",
                    "ecommerce_orders_count", "ecommerce_reservations_count", "ecommerce_payments_count"):
         samples = query(metric)
         assert samples and all(math.isfinite(float(sample["value"][1])) for sample in samples), metric

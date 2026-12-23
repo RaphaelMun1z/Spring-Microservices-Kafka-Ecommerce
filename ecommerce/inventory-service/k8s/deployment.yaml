@@ -74,7 +74,7 @@ spec:
               mountPath: /tmp
 
           # Imagem Docker utilizada pelo container.
-          image: inventory-service:1.6
+          image: inventory-service:1.7
 
           # Busca a imagem somente se ela não existir no Node.
           imagePullPolicy: IfNotPresent

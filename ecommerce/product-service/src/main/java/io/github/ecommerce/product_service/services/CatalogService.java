@@ -2,7 +2,10 @@ package io.github.ecommerce.product_service.services;
 
 import io.github.ecommerce.product_service.entities.CatalogPrice;
 import io.github.ecommerce.product_service.entities.CatalogCategory;
+import io.github.ecommerce.product_service.entities.CatalogFamily;
+import io.github.ecommerce.product_service.entities.SkuDetails;
 import io.github.ecommerce.product_service.repositories.CatalogCategoryRepository;
+import io.github.ecommerce.product_service.repositories.CatalogFamilyRepository;
 import io.github.ecommerce.product_service.exceptions.models.BusinessException;
 import io.github.ecommerce.product_service.exceptions.models.NotFoundException;
 import io.github.ecommerce.product_service.repositories.CatalogPriceRepository;
@@ -22,11 +25,14 @@ public class CatalogService {
     private final CatalogPriceRepository products;
     private final JdbcTemplate jdbc;
     private final CatalogCategoryRepository categories;
+    private final CatalogFamilyRepository families;
 
-    public CatalogService(CatalogPriceRepository products, JdbcTemplate jdbc, CatalogCategoryRepository categories) {
+    public CatalogService(CatalogPriceRepository products, JdbcTemplate jdbc, CatalogCategoryRepository categories,
+        CatalogFamilyRepository families) {
         this.products = products;
         this.jdbc = jdbc;
         this.categories = categories;
+        this.families = families;
     }
 
     @Transactional(readOnly = true)
@@ -42,8 +48,9 @@ public class CatalogService {
         }
         var pageable = PageRequest.of(page, size, Sort.by("productId"));
         if (categoryId != null) {
-            return includeInactive ? products.findByCategoryIdAndNameContainingIgnoreCase(categoryId, search, pageable)
-                : products.findByCategoryIdAndActiveTrueAndNameContainingIgnoreCase(categoryId, search, pageable);
+            List<String> categoryIds = descendants(categoryId);
+            return categoryIds.isEmpty() ? Page.empty(pageable)
+                : products.findInCategories(categoryIds, search, includeInactive, pageable);
         }
         return includeInactive ? products.findByNameContainingIgnoreCase(search, pageable)
             : products.findByActiveTrueAndNameContainingIgnoreCase(search, pageable);
@@ -80,7 +87,7 @@ public class CatalogService {
         if (id == null || id.isBlank() || id.length() > 100 || name == null || name.isBlank() || name.length() > 160) {
             throw new BusinessException("Categoria invalida.");
         }
-        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> null, "category:" + id);
+        lockHierarchy();
         CatalogCategory category = categories.findById(id).orElseGet(() -> new CatalogCategory(id, name));
         category.rename(name);
         return categories.saveAndFlush(category);
@@ -88,12 +95,50 @@ public class CatalogService {
 
     @Transactional
     public CatalogPrice assignCategory(String productId, String categoryId) {
+        return assignCategories(productId, categoryId == null ? List.of() : List.of(categoryId));
+    }
+
+    @Transactional
+    public CatalogCategory assignParent(String id, String parentId) {
+        lockHierarchy();
+        var category = categories.findById(id).orElseThrow(() -> new NotFoundException("Categoria não encontrada."));
+        if (parentId != null) {
+            if (parentId.isBlank() || parentId.length() > 100) throw new BusinessException("Categoria pai inválida.");
+            if (!categories.existsById(parentId)) throw new NotFoundException("Categoria pai não encontrada.");
+            if (descendants(id).contains(parentId)) throw new BusinessException("A hierarquia de categorias não pode conter ciclos.");
+        }
+        category.assignParent(parentId);
+        return categories.saveAndFlush(category);
+    }
+
+    private void lockHierarchy() {
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> null, "category:hierarchy");
+    }
+
+    private List<String> descendants(String categoryId) {
+        return jdbc.queryForList("""
+            with recursive descendants(id) as (
+                select id from catalog_categories where id = ?
+                union
+                select c.id from catalog_categories c join descendants d on c.parent_id = d.id
+            )
+            select id from descendants
+            """, String.class, categoryId);
+    }
+
+    @Transactional
+    public CatalogPrice assignCategories(String productId, List<String> categoryIds) {
+        if (categoryIds == null || categoryIds.size() > 50 ||
+            categoryIds.stream().anyMatch(id -> id == null || id.isBlank() || id.length() > 100) ||
+            categoryIds.stream().distinct().count() != categoryIds.size()) {
+            throw new BusinessException("Categorias inválidas ou duplicadas.");
+        }
         jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> null, "catalog:" + productId);
         CatalogPrice product = products.findById(productId).orElseThrow(() -> new NotFoundException("Produto nao encontrado."));
-        if (categoryId != null && !categories.existsById(categoryId)) {
+        if (categories.findAllById(categoryIds).size() != categoryIds.size()) {
             throw new NotFoundException("Categoria nao encontrada.");
         }
-        product.assignCategory(categoryId);
+        product.assignCategories(categoryIds);
         return products.saveAndFlush(product);
     }
 
@@ -107,12 +152,61 @@ public class CatalogService {
 
     @Transactional
     public CatalogPrice save(String id, String name, String description, BigDecimal price, boolean active) {
+        return save(id, name, description, price, active, null);
+    }
+
+    @Transactional
+    public CatalogPrice save(String id, String name, String description, BigDecimal price, boolean active, SkuDetails details) {
         if (id == null || id.isBlank() || id.length() > 100) {
             throw new BusinessException("Identificador do produto inválido.");
         }
         jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> null, "catalog:" + id);
+        if (families.existsById(id)) throw new BusinessException("Identificador pertence a uma família não vendável.");
         CatalogPrice product = products.findById(id).orElseGet(() -> new CatalogPrice(id, price));
         product.update(name, description, price, active);
+        if (details != null) {
+            if (details.familyId() != null && !families.existsById(details.familyId())) {
+                throw new NotFoundException("Família do SKU não encontrada.");
+            }
+            product.updateSku(details);
+        }
         return products.saveAndFlush(product);
+    }
+
+    @Transactional
+    public CatalogFamily saveFamily(String id, String name, String description) {
+        if (id == null || id.isBlank() || id.length() > 100 || id.equals("admin")) {
+            throw new BusinessException("Identificador da família inválido.");
+        }
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> null, "catalog:" + id);
+        if (products.existsById(id)) throw new BusinessException("Identificador já pertence a um SKU vendável.");
+        var family = families.findById(id).orElseGet(() -> new CatalogFamily(id, name, description));
+        family.update(name, description);
+        return families.saveAndFlush(family);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CatalogFamily> families(int page, int size, boolean includeEmpty) {
+        if (page < 0 || size < 1 || size > 100) throw new BusinessException("Paginação inválida.");
+        var pageable = PageRequest.of(page, size, Sort.by("id"));
+        return includeEmpty ? families.findAll(pageable) : families.findAvailable(pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public CatalogFamily findFamily(String id, boolean includeEmpty) {
+        var family = families.findById(id).orElseThrow(() -> new NotFoundException("Família não encontrada."));
+        if (!includeEmpty && !products.existsByFamilyIdAndActiveTrue(id)) {
+            throw new NotFoundException("Família sem SKUs disponíveis.");
+        }
+        return family;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CatalogPrice> variants(String familyId, int page, int size, boolean includeInactive) {
+        findFamily(familyId, includeInactive);
+        if (page < 0 || size < 1 || size > 100) throw new BusinessException("Paginação inválida.");
+        var pageable = PageRequest.of(page, size, Sort.by("productId"));
+        return includeInactive ? products.findByFamilyId(familyId, pageable)
+            : products.findByFamilyIdAndActiveTrue(familyId, pageable);
     }
 }

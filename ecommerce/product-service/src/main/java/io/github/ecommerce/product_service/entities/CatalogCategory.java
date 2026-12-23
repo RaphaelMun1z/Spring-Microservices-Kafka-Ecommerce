@@ -11,6 +11,8 @@ public class CatalogCategory {
     private String id;
     @Column(nullable = false, length = 160)
     private String name;
+    @Column(length = 100)
+    private String parentId;
 
     protected CatalogCategory() {}
     public CatalogCategory(String id, String name) {
@@ -29,4 +31,10 @@ public class CatalogCategory {
     }
     public String getId() { return id; }
     public String getName() { return name; }
+    public String getParentId() { return parentId; }
+
+    public void assignParent(String parentId) {
+        if (id.equals(parentId)) throw new BusinessException("Uma categoria não pode ser sua própria categoria pai.");
+        this.parentId = parentId;
+    }
 }

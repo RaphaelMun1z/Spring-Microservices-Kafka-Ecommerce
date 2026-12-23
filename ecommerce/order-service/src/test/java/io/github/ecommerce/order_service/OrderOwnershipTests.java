@@ -28,7 +28,7 @@ class OrderOwnershipTests {
     void customerCannotReadOrCancelOtherCustomersOrdersOrClaimLegacyData() {
         var repository = mock(OrderRepository.class);
         var service = new OrderService(mock(SagaOutbox.class), repository,
-            mock(ProductClient.class), mock(CustomerClient.class), mock(JdbcTemplate.class), "ecommerce-bff, mobile-shop");
+            mock(ProductClient.class), mock(CustomerClient.class), mock(JdbcTemplate.class), new io.github.ecommerce.order_service.services.PricingService(mock(JdbcTemplate.class)), "ecommerce-bff, mobile-shop");
         var other = new Order(List.of(new OrderItem("P1", 1, BigDecimal.TEN)),
             PaymentMethodEnum.PIX, "other", null);
         other.bindIdentity();

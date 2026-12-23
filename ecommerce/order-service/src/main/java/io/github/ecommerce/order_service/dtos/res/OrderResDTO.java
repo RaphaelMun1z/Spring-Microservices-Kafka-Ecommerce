@@ -21,6 +21,7 @@ public record OrderResDTO(
     Instant creationPublishedAt,
     String failureReason,
     AddressSnapshot shippingAddress,
-    AddressSnapshot billingAddress
+    AddressSnapshot billingAddress,
+    io.github.ecommerce.order_service.entities.PricingSnapshot pricing
 ) {
 }

@@ -107,14 +107,14 @@ jobs:
           mvn -B -Dtest=OutboxAckRecoveryTests test
       - name: Versionar imagens locais
         run: |
-          docker tag api-gateway:1.8 "ghcr.io/${GITHUB_REPOSITORY,,}/api-gateway:$GITHUB_SHA"
-          docker tag product-service:0.2 "ghcr.io/${GITHUB_REPOSITORY,,}/product-service:$GITHUB_SHA"
-          docker tag customer-service:0.2 "ghcr.io/${GITHUB_REPOSITORY,,}/customer-service:$GITHUB_SHA"
-          docker tag order-service:1.9 "ghcr.io/${GITHUB_REPOSITORY,,}/order-service:$GITHUB_SHA"
-          docker tag inventory-service:1.6 "ghcr.io/${GITHUB_REPOSITORY,,}/inventory-service:$GITHUB_SHA"
+          docker tag api-gateway:1.11 "ghcr.io/${GITHUB_REPOSITORY,,}/api-gateway:$GITHUB_SHA"
+          docker tag product-service:0.4 "ghcr.io/${GITHUB_REPOSITORY,,}/product-service:$GITHUB_SHA"
+          docker tag customer-service:0.3 "ghcr.io/${GITHUB_REPOSITORY,,}/customer-service:$GITHUB_SHA"
+          docker tag order-service:1.12 "ghcr.io/${GITHUB_REPOSITORY,,}/order-service:$GITHUB_SHA"
+          docker tag inventory-service:1.7 "ghcr.io/${GITHUB_REPOSITORY,,}/inventory-service:$GITHUB_SHA"
           docker tag payment-service:1.5 "ghcr.io/${GITHUB_REPOSITORY,,}/payment-service:$GITHUB_SHA"
       - name: Verificar imagens construídas
-        run: bash scripts/scan-images.sh api-gateway:1.8 order-service:1.9 inventory-service:1.6 payment-service:1.5 customer-service:0.2 product-service:0.2
+        run: bash scripts/scan-images.sh api-gateway:1.11 order-service:1.12 inventory-service:1.7 payment-service:1.5 customer-service:0.3 product-service:0.4
       - name: Diagnóstico em falha
         if: failure()
         run: docker compose --profile apps ps

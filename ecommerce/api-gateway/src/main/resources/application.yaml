@@ -22,7 +22,7 @@ spring:
             - id: product-service
               uri: ${services.product.url}
               predicates:
-                - Path=/api/products/**,/api/categories/**
+                - Path=/api/products/**,/api/categories/**,/api/product-families/**
 
             - id: product-service-docs
               uri: ${services.product.url}

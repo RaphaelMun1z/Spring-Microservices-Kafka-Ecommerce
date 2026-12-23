@@ -74,7 +74,7 @@ spec:
               mountPath: /tmp
 
           # Imagem Docker utilizada pelo container.
-          image: order-service:1.9
+          image: order-service:1.12
 
           # Busca a imagem somente se ela não existir no Node.
           imagePullPolicy: IfNotPresent

@@ -57,7 +57,7 @@ def main():
         if service in {"order-service", "inventory-service", "payment-service"}:
             assert {"ecommerce_saga_outbox_pending", "ecommerce_saga_outbox_retry_pending",
                     "ecommerce_saga_outbox_oldest_seconds"} <= keys, f"Outbox metrics missing for {service}"
-            assert "kafka_consumer_fetch_manager_records_lag_max" in keys, f"Kafka lag missing for {service}; lag metrics: {sorted(key for key in keys if 'lag' in key)}"
+            assert "kafka_consumer_fetch_manager_records_lag" in keys, f"Kafka lag missing for {service}; lag metrics: {sorted(key for key in keys if 'lag' in key)}"
             metric = {"order-service": "orders", "inventory-service": "reservations",
                       "payment-service": "payments"}[service]
             name = f"ecommerce_{metric}_count"

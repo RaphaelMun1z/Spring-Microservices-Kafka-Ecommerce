@@ -7,6 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
+import java.math.BigDecimal;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import java.util.UUID;
 
 public record CreateOrderReqDTO(
@@ -20,9 +23,16 @@ public record CreateOrderReqDTO(
     @Size(min = 1, max = 100)
     String customerId,
     UUID shippingAddressId,
-    UUID billingAddressId
+    UUID billingAddressId,
+    @Size(max = 40) String couponCode,
+    @DecimalMin("0.00") @Digits(integer = 12, fraction = 2) BigDecimal expectedTotal
 ) {
     public CreateOrderReqDTO(List<OrderItemReqDTO> items, PaymentMethodEnum paymentMethod, String customerId) {
-        this(items, paymentMethod, customerId, null, null);
+        this(items, paymentMethod, customerId, null, null, null, null);
+    }
+
+    public CreateOrderReqDTO(List<OrderItemReqDTO> items, PaymentMethodEnum paymentMethod, String customerId,
+                             UUID shippingAddressId, UUID billingAddressId) {
+        this(items, paymentMethod, customerId, shippingAddressId, billingAddressId, null, null);
     }
 }

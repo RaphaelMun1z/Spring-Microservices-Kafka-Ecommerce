@@ -155,7 +155,9 @@ class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness",
                     "/bff/session", "/bff/consent", "/oauth2/authorization/ecommerce", "/login/oauth2/code/ecommerce").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/categories", "/api/inventory/availability/*").permitAll()
+                .requestMatchers("/api/product-families/admin/**", "/api/orders/admin/**").denyAll()
+                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/categories", "/api/inventory/availability/*",
+                    "/api/product-families", "/api/product-families/*", "/api/product-families/*/variants").permitAll()
                 .requestMatchers("/api/orders", "/api/orders/*", "/api/orders/*/cancel").authenticated()
                 .requestMatchers("/api/payments/orders/*/checkout").authenticated()
                 .requestMatchers("/api/customers/me", "/api/customers/me/addresses",

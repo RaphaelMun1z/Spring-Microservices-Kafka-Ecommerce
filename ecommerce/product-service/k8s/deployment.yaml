@@ -38,7 +38,7 @@ spec:
               app: product-service
       containers:
         - name: product-service
-          image: product-service:0.2
+          image: product-service:0.4
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

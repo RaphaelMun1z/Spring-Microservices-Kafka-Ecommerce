@@ -58,6 +58,10 @@ public class Order {
     @Column(length = 40)
     private String failureReason;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "pricing_snapshot", columnDefinition = "jsonb")
+    private PricingSnapshot pricing;
+
     protected Order() {}
 
     public Order(List<OrderItem> items, PaymentMethodEnum paymentMethod, String customerId, String idempotencyKey) {
@@ -109,10 +113,21 @@ public class Order {
         return paymentMethod;
     }
 
+    public PricingSnapshot getPricing() {
+        return pricing == null ? PricingSnapshot.regular(items) : pricing;
+    }
+
+    public void setPricing(PricingSnapshot pricing) {
+        if (this.pricing != null || sagaManaged || status != OrderStatusEnum.CREATED ||
+            pricing.subtotal().compareTo(PricingSnapshot.regular(items).subtotal()) != 0 ||
+            pricing.totalAmount().signum() <= 0) {
+            throw new BusinessException("Valor do checkout invalido. Pedidos gratuitos exigem fluxo proprio.");
+        }
+        this.pricing = pricing;
+    }
+
     public BigDecimal getTotalAmount() {
-        return items.stream()
-            .map(OrderItem::getSubtotal)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return getPricing().totalAmount();
     }
 
     public OrderStatusEnum getStatus() {

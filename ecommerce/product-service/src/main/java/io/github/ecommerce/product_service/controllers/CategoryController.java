@@ -27,10 +27,16 @@ public class CategoryController {
         return CategoryResponse.from(catalog.saveCategory(id, request.name()));
     }
 
+    @PutMapping("/{id}/parent")
+    public CategoryResponse parent(@PathVariable String id, @Valid @RequestBody ParentAssignment request) {
+        return CategoryResponse.from(catalog.assignParent(id, request.parentId()));
+    }
+
     public record CategoryRequest(@NotBlank @Size(max = 160) String name) {}
-    public record CategoryResponse(String id, String name) {
+    public record ParentAssignment(@Size(max = 100) String parentId) {}
+    public record CategoryResponse(String id, String name, String parentId) {
         static CategoryResponse from(CatalogCategory category) {
-            return new CategoryResponse(category.getId(), category.getName());
+            return new CategoryResponse(category.getId(), category.getName(), category.getParentId());
         }
     }
 }

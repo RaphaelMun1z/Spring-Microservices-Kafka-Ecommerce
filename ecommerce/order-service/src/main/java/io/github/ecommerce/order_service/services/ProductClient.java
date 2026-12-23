@@ -4,6 +4,7 @@ import io.github.ecommerce.order_service.exceptions.models.ExternalServiceExcept
 import io.github.ecommerce.order_service.exceptions.models.NotFoundException;
 import io.github.ecommerce.order_service.exceptions.models.BusinessException;
 import io.github.ecommerce.order_service.entities.OrderItem;
+import io.github.ecommerce.order_service.entities.SkuSnapshot;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -50,5 +51,9 @@ public class ProductClient {
         }
     }
 
-    public record Quote(String id, String name, BigDecimal unitPrice, String currency) {}
+    public record Quote(String id, String name, BigDecimal unitPrice, String currency, SkuSnapshot sku) {
+        public Quote(String id, String name, BigDecimal unitPrice, String currency) {
+            this(id, name, unitPrice, currency, null);
+        }
+    }
 }

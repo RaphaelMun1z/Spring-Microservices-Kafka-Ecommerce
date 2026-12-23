@@ -67,10 +67,12 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
                 .requestMatchers("/actuator/**", "/v3/api-docs/**")
                     .hasAuthority("SCOPE_ops.read")
-                .requestMatchers("/api/products/admin/**").hasAuthority("SCOPE_catalog.manage")
+                .requestMatchers("/api/products/admin/**", "/api/product-families/admin/**").hasAuthority("SCOPE_catalog.manage")
                 .requestMatchers(HttpMethod.POST, "/api/products/*/deactivate").hasAuthority("SCOPE_catalog.manage")
-                .requestMatchers(HttpMethod.PUT, "/api/products/*", "/api/products/*/category", "/api/categories/*").hasAuthority("SCOPE_catalog.manage")
-                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/categories").permitAll()
+                .requestMatchers(HttpMethod.PUT, "/api/products/*", "/api/products/*/category", "/api/products/*/categories",
+                    "/api/categories/*", "/api/categories/*/parent", "/api/product-families/*").hasAuthority("SCOPE_catalog.manage")
+                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/categories",
+                    "/api/product-families", "/api/product-families/*", "/api/product-families/*/variants").permitAll()
                 .requestMatchers(HttpMethod.POST, "/internal/catalog/quote").permitAll()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(decoder)))

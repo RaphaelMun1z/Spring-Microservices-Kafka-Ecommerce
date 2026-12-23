@@ -29,7 +29,8 @@ class ApiController {
         this.oauthSession = oauthSession;
     }
 
-    @GetMapping({"/api/products", "/api/products/{id}", "/api/categories", "/api/inventory/availability/{id}"})
+    @GetMapping({"/api/products", "/api/products/{id}", "/api/categories", "/api/inventory/availability/{id}",
+        "/api/product-families", "/api/product-families/{id}", "/api/product-families/{id}/variants"})
     ResponseEntity<byte[]> catalog(HttpServletRequest request) {
         return forward(request, null, null);
     }
@@ -39,7 +40,7 @@ class ApiController {
         return forward(request, null, accessToken(request, response, authentication));
     }
 
-    @PostMapping({"/api/orders", "/api/orders/{id}/cancel", "/api/payments/orders/{id}/checkout"})
+    @PostMapping({"/api/orders", "/api/orders/quote", "/api/orders/{id}/cancel", "/api/payments/orders/{id}/checkout"})
     ResponseEntity<byte[]> changeOrder(HttpServletRequest request, HttpServletResponse response, Authentication authentication,
                                        @RequestBody(required = false) byte[] body) {
         return forward(request, body, accessToken(request, response, authentication));

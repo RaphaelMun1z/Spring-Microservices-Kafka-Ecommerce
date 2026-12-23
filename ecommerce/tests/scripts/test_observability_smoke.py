@@ -53,6 +53,17 @@ class DashboardTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "Outbox"):
             self.verify(query)
 
+    def test_idle_kafka_consumer_displays_latest_partition_lag(self):
+        def query(expression):
+            if "kafka_consumer_fetch_manager_records_lag_max" in expression:
+                return [{"value": [0, "NaN"]}]
+            if "kafka_consumer_fetch_manager_records_lag" in expression:
+                return [{"value": [0, "0"]}]
+            return self.sample(expression)
+
+        expected = sum(len(panel["targets"]) for panel in self.dashboard["panels"])
+        self.assertEqual(self.verify(query), expected)
+
     def test_missing_panel_fails(self):
         self.dashboard["panels"].pop()
         with self.assertRaisesRegex(AssertionError, "Paineis obrigatorios"):

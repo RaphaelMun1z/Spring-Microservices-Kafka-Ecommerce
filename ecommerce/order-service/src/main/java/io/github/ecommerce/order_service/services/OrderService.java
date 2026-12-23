@@ -7,6 +7,8 @@ import io.github.ecommerce.order_service.dtos.res.OrderResDTO;
 import io.github.ecommerce.order_service.entities.Order;
 import io.github.ecommerce.order_service.entities.OrderItem;
 import io.github.ecommerce.order_service.entities.AddressSnapshot;
+import io.github.ecommerce.order_service.entities.DiscountRule;
+import io.github.ecommerce.order_service.dtos.res.CheckoutQuoteResDTO;
 import java.util.UUID;
 import io.github.ecommerce.order_service.enums.OrderStatusEnum;
 import io.github.ecommerce.order_service.exceptions.models.NotFoundException;
@@ -44,15 +46,17 @@ public class OrderService {
     private final ProductClient products;
     private final CustomerClient customers;
     private final JdbcTemplate jdbc;
+    private final PricingService pricing;
     private final Set<String> customerClients;
 
-    public OrderService(SagaOutbox outbox, OrderRepository orders, ProductClient products, CustomerClient customers, JdbcTemplate jdbc,
+    public OrderService(SagaOutbox outbox, OrderRepository orders, ProductClient products, CustomerClient customers, JdbcTemplate jdbc, PricingService pricing,
                         @Value("${ORDER_OIDC_CLIENT_ID:${BFF_CLIENT_ID:ecommerce-bff}},${CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS:}") String customerClientIds) {
         this.outbox = outbox;
         this.orders = orders;
         this.products = products;
         this.customers = customers;
         this.jdbc = jdbc;
+        this.pricing = pricing;
         this.customerClients = Arrays.stream(customerClientIds.split(","))
             .map(String::strip).filter(id -> !id.isEmpty()).collect(Collectors.toUnmodifiableSet());
         if (customerClients.isEmpty()) {
@@ -67,13 +71,8 @@ public class OrderService {
 
     private String persistOrder(CreateOrderReqDTO request, String idempotencyKey) {
         JwtAuthenticationToken identity = authenticatedIdentity();
-        if (identity != null && !isCustomer(identity)) {
-            throw new org.springframework.security.access.AccessDeniedException("Identidade de cliente obrigatória.");
-        }
-        String owner = identity == null ? request.customerId() : identity.getToken().getSubject();
-        if (identity != null && request.customerId() != null && !owner.equals(request.customerId())) {
-            throw new BusinessException("Identificador do cliente deve coincidir com a identidade autenticada.");
-        }
+        String owner = checkoutOwner(request, identity);
+        String coupon = DiscountRule.normalizeCode(request.couponCode());
         if (idempotencyKey != null) {
             if (idempotencyKey.isBlank() || idempotencyKey.length() > 100) {
                 throw new BusinessException("Idempotency-Key inválida.");
@@ -92,12 +91,55 @@ public class OrderService {
                 if (!requestedItems.equals(storedItems) || order.getPaymentMethod() != request.paymentMethod()
                     || !Objects.equals(order.getCustomerId(), owner)
                     || !Objects.equals(addressId(order.getShippingAddress()), request.shippingAddressId())
-                    || !Objects.equals(addressId(order.getBillingAddress()), request.billingAddressId())) {
+                    || !Objects.equals(addressId(order.getBillingAddress()), request.billingAddressId())
+                    || !Objects.equals(order.getPricing().couponCode(), coupon)
+                    || request.expectedTotal() != null && order.getTotalAmount().compareTo(request.expectedTotal()) != 0) {
                     throw new DuplicatedResourceException("Chave de idempotência já usada com dados diferentes.");
                 }
                 return order.getId();
             }
         }
+        Order order = checkout(request, identity, owner, idempotencyKey);
+        String customerKey = customerKey(owner, identity != null);
+        order.setPricing(pricing.calculate(order.getItems(), coupon, customerKey));
+        if (request.expectedTotal() != null && order.getTotalAmount().compareTo(request.expectedTotal()) != 0) {
+            throw new DuplicatedResourceException("Cotação alterada. Consulte o total atual antes de confirmar.");
+        }
+        order.startSaga();
+        orders.saveAndFlush(order);
+        pricing.reserve(order.getId(), customerKey, order.getPricing());
+        enqueue(order, Type.RESERVE);
+        return order.getId();
+    }
+
+    @Transactional
+    public CheckoutQuoteResDTO quote(@Valid CreateOrderReqDTO request) {
+        JwtAuthenticationToken identity = authenticatedIdentity();
+        String owner = checkoutOwner(request, identity);
+        Order order = checkout(request, identity, owner, null);
+        var calculation = pricing.calculate(order.getItems(), DiscountRule.normalizeCode(request.couponCode()),
+            customerKey(owner, identity != null));
+        return new CheckoutQuoteResDTO(order.getItems().stream().map(item -> new CheckoutQuoteResDTO.Line(
+            item.getProductId(), item.getProductName(), item.getQuantity(), item.getUnitPrice(), item.getSubtotal(),
+            item.getSku())).toList(), calculation, "BRL");
+    }
+
+    private String checkoutOwner(CreateOrderReqDTO request, JwtAuthenticationToken identity) {
+        if (identity != null && !isCustomer(identity)) {
+            throw new org.springframework.security.access.AccessDeniedException("Identidade de cliente obrigatória.");
+        }
+        String owner = identity == null ? request.customerId() : identity.getToken().getSubject();
+        if (identity != null && request.customerId() != null && !owner.equals(request.customerId())) {
+            throw new BusinessException("Identificador do cliente deve coincidir com a identidade autenticada.");
+        }
+        return owner;
+    }
+
+    private String customerKey(String owner, boolean identityBound) {
+        return owner == null ? null : (identityBound ? "oidc:" : "local:") + owner;
+    }
+
+    private Order checkout(CreateOrderReqDTO request, JwtAuthenticationToken identity, String owner, String idempotencyKey) {
         if (identity != null && request.shippingAddressId() == null) {
             throw new BusinessException("Endereço de entrega obrigatório.");
         }
@@ -114,17 +156,13 @@ public class OrderService {
         var quotes = products.quote(request.items().stream().map(OrderItemReqDTO::productId).distinct().toList());
         List<OrderItem> items = request.items().stream().map(item -> {
             var product = quotes.get(item.productId());
-            return new OrderItem(product.id(), product.name(), item.quantity(), product.unitPrice());
+            return new OrderItem(product.id(), product.name(), item.quantity(), product.unitPrice(), product.sku());
         }).toList();
         Order order = new Order(items, request.paymentMethod(), owner, idempotencyKey, shipping, billing);
         if (identity != null) {
             order.bindIdentity();
         }
-        order.startSaga();
-        orders.saveAndFlush(order);
-        enqueue(order, Type.RESERVE);
-
-        return order.getId();
+        return order;
     }
 
     @Transactional
@@ -228,6 +266,10 @@ public class OrderService {
             case INVENTORY_RELEASED -> order.compensationCompleted();
             case COMPENSATION_BLOCKED -> order.compensationBlocked();
             default -> throw new IllegalArgumentException("Evento não reconhecido pelo Order.");
+        }
+        if (order.getStatus() == OrderStatusEnum.CANCELLED || order.getStatus() == OrderStatusEnum.FAILED ||
+            order.getStatus() == OrderStatusEnum.REFUNDED) {
+            pricing.release(order.getId());
         }
     }
 
@@ -348,7 +390,8 @@ public class OrderService {
             publishedAt(order),
             order.getFailureReason(),
             order.getShippingAddress(),
-            order.getBillingAddress()
+            order.getBillingAddress(),
+            order.getPricing()
         );
     }
 
@@ -360,7 +403,8 @@ public class OrderService {
             item.getQuantity(),
             item.getUnitPrice(),
             item.getSubtotal(),
-            item.getProductName()
+            item.getProductName(),
+            item.getSku()
         );
     }
 }

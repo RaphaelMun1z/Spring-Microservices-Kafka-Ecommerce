@@ -54,8 +54,12 @@ class CustomerService {
     CustomerAddress add(String subject, CustomerController.AddressRequest request) {
         lock(subject);
         profile(subject);
+        if (addresses.countBySubjectAndActiveTrue(subject) >= 3) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Mantenha até três endereços ativos por cliente.");
+        }
         var address = new CustomerAddress(subject);
         address.update(request);
+        applyDefaults(address, request);
         return addresses.save(address);
     }
 
@@ -64,7 +68,28 @@ class CustomerService {
         lock(subject);
         var address = address(subject, id);
         address.update(request);
+        applyDefaults(address, request);
         return addresses.save(address);
+    }
+
+    private void applyDefaults(CustomerAddress address, CustomerController.AddressRequest request) {
+        boolean shipping = Boolean.TRUE.equals(request.defaultShipping());
+        boolean billing = Boolean.TRUE.equals(request.defaultBilling());
+        if ((shipping && address.purpose == CustomerAddress.Purpose.BILLING) ||
+            (billing && address.purpose == CustomerAddress.Purpose.SHIPPING)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Endereço padrão incompatível com sua finalidade.");
+        }
+        if (shipping) {
+            addresses.findBySubjectAndDefaultShippingTrue(address.subject).filter(previous -> !previous.id.equals(address.id))
+                .ifPresent(previous -> previous.defaultShipping = false);
+        }
+        if (billing) {
+            addresses.findBySubjectAndDefaultBillingTrue(address.subject).filter(previous -> !previous.id.equals(address.id))
+                .ifPresent(previous -> previous.defaultBilling = false);
+        }
+        if (shipping || billing) addresses.flush();
+        if (request.defaultShipping() != null) address.defaultShipping = shipping;
+        if (request.defaultBilling() != null) address.defaultBilling = billing;
     }
 
     @Transactional

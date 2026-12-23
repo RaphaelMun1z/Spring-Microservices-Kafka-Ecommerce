@@ -79,7 +79,7 @@ class CheckoutClientTests {
         String url = "http://customer/api/customers/me/addresses/" + id;
         String response = """
             {"id":"%s","label":"Casa","purpose":"BOTH","recipient":"Cliente",
-            "street":"Rua","number":"12","city":"Cidade","region":"UF","postalCode":"12345",
+            "street":"Rua","number":"12","city":"Cidade","region":"SP","postalCode":"01000-000",
             "countryCode":"BR","updatedAt":"2026-12-19T00:00:00Z"}
             """.formatted(id);
         server.expect(requestTo(url)).andExpect(method(HttpMethod.GET))
@@ -92,6 +92,14 @@ class CheckoutClientTests {
         server.expect(requestTo(url)).andRespond(withSuccess(response.replace("BOTH", "BILLING"), MediaType.APPLICATION_JSON));
         assertThrows(BusinessException.class, () -> client.address(id, "SHIPPING", "fixture-token"));
         server.verify();
+
+        for (String outdated : List.of(response.replace("\"countryCode\":\"BR\"", "\"countryCode\":\"US\""),
+            response.replace("\"postalCode\":\"01000-000\"", "\"postalCode\":\"12345\""))) {
+            server.reset();
+            server.expect(requestTo(url)).andRespond(withSuccess(outdated, MediaType.APPLICATION_JSON));
+            assertThrows(BusinessException.class, () -> client.address(id, "SHIPPING", "fixture-token"));
+            server.verify();
+        }
 
         for (String invalid : List.of(response.replace("\"street\":\"Rua\"", "\"street\":null"),
             response.replace("\"countryCode\":\"BR\"", "\"countryCode\":\"BRA\""),

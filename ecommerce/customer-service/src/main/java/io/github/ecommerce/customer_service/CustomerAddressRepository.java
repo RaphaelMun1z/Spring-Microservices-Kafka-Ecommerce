@@ -9,4 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface CustomerAddressRepository extends JpaRepository<CustomerAddress, UUID> {
     Optional<CustomerAddress> findByIdAndSubject(UUID id, String subject);
     Page<CustomerAddress> findBySubjectAndActiveTrue(String subject, Pageable pageable);
+    long countBySubjectAndActiveTrue(String subject);
+    Optional<CustomerAddress> findBySubjectAndDefaultShippingTrue(String subject);
+    Optional<CustomerAddress> findBySubjectAndDefaultBillingTrue(String subject);
 }

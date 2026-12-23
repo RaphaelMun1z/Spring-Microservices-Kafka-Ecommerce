@@ -29,6 +29,10 @@ public class CustomerClient {
             if (!purpose.equals(address.purpose()) && !"BOTH".equals(address.purpose())) {
                 throw new BusinessException("Endereço incompatível com a finalidade solicitada.");
             }
+            if (!"BR".equals(address.countryCode()) || !address.postalCode().matches("[0-9]{5}-?[0-9]{3}") ||
+                !address.region().matches("AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO")) {
+                throw new BusinessException("Atualize o endereço para uma UF e um CEP válidos no Brasil.");
+            }
             return new AddressSnapshot(address.id(), address.recipient(), address.street(), address.number(),
                 address.complement(), address.district(), address.city(), address.region(),
                 address.postalCode(), address.countryCode());

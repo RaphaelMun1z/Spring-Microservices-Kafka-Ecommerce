@@ -74,7 +74,7 @@ spec:
               mountPath: /tmp
 
           # Imagem Docker utilizada pelo container.
-          image: customer-service:0.2
+          image: customer-service:0.3
 
           # Busca a imagem somente se ela nÃ£o existir no Node.
           imagePullPolicy: IfNotPresent

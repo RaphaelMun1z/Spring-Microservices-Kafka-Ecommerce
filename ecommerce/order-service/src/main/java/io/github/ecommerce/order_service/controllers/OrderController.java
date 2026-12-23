@@ -46,6 +46,12 @@ public class OrderController implements OrderControllerContract {
             .body(response);
     }
 
+    @PostMapping("/quote")
+    public io.github.ecommerce.order_service.dtos.res.CheckoutQuoteResDTO quote(
+        @Valid @RequestBody CreateOrderReqDTO request) {
+        return orderService.quote(request);
+    }
+
     @GetMapping("/{id}")
     public OrderResDTO getOrder(@PathVariable String id) {
         return orderService.findOrder(id);

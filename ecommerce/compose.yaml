@@ -34,7 +34,7 @@ services:
 
     api-gateway:
         profiles: [apps]
-        image: api-gateway:1.8
+        image: api-gateway:1.11
 
         build:
             context: ./api-gateway
@@ -70,7 +70,7 @@ services:
 
     inventory-service:
         profiles: [apps]
-        image: inventory-service:1.6
+        image: inventory-service:1.7
 
         build:
             context: ./inventory-service
@@ -103,7 +103,7 @@ services:
 
     order-service:
         profiles: [apps]
-        image: order-service:1.9
+        image: order-service:1.12
 
         build:
             context: ./order-service
@@ -181,7 +181,7 @@ services:
 
     customer-service:
         profiles: [apps]
-        image: customer-service:0.2
+        image: customer-service:0.3
         build:
             context: ./customer-service
             dockerfile: Dockerfile
@@ -209,7 +209,7 @@ services:
 
     product-service:
         profiles: [apps]
-        image: product-service:0.2
+        image: product-service:0.4
         build:
             context: ./product-service
             dockerfile: Dockerfile

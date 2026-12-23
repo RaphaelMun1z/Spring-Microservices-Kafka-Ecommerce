@@ -11,7 +11,10 @@
     <groupId>io.github.ecommerce</groupId>
     <artifactId>bff</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <properties><java.version>25</java.version></properties>
+    <properties>
+        <java.version>25</java.version>
+        <tomcat.version>11.0.30</tomcat.version>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

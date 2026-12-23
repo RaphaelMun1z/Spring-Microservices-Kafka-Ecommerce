@@ -5,6 +5,8 @@ import io.github.ecommerce.order_service.exceptions.models.BusinessException;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "order_items")
@@ -20,6 +22,9 @@ public class OrderItem {
     private Integer quantity;
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal unitPrice;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "sku_snapshot", columnDefinition = "jsonb")
+    private SkuSnapshot sku;
 
     protected OrderItem() {}
 
@@ -28,6 +33,10 @@ public class OrderItem {
     }
 
     public OrderItem(String productId, String productName, Integer quantity, BigDecimal unitPrice) {
+        this(productId, productName, quantity, unitPrice, null);
+    }
+
+    public OrderItem(String productId, String productName, Integer quantity, BigDecimal unitPrice, SkuSnapshot sku) {
         if (productId == null || productId.isBlank() || productId.length() > 100 || quantity == null || quantity <= 0) {
             throw new BusinessException("Item do pedido inválido.");
         }
@@ -39,6 +48,7 @@ public class OrderItem {
         this.productName = productName;
         this.quantity = quantity;
         this.unitPrice = validatePrice(unitPrice);
+        this.sku = sku;
     }
 
     public static BigDecimal validatePrice(BigDecimal unitPrice) {
@@ -62,6 +72,7 @@ public class OrderItem {
     }
 
     public String getProductName() { return productName; }
+    public SkuSnapshot getSku() { return sku; }
 
     public Integer getQuantity() {
         return quantity;

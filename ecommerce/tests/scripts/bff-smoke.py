@@ -7,6 +7,7 @@ Os redirects para a interface externa são inspecionados, sem acessá-la.
 import argparse
 import base64
 import copy
+from datetime import datetime, timedelta, timezone
 import hashlib
 import http.cookiejar
 import json
@@ -307,15 +308,51 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
     reader = fixture_headers(opener, ("orders.read",))
     other_headers = {other_session["csrfHeader"]: other_session["csrfToken"]}
     product = "bff-smoke-" + uuid.uuid4().hex
+    family = "family-smoke-" + uuid.uuid4().hex
+    sibling = "sku-smoke-" + uuid.uuid4().hex
+    family_url = GATEWAY + "/api/product-families/" + family
+    request(opener, family_url, {"name": "Fixture family"}, method="PUT", headers=reader, expected=(403,))
+    request(opener, family_url, {"name": "Fixture family"}, method="PUT", headers=admin)
+    request(opener, BFF + "/api/product-families/" + family, expected=(404,))
+    sku = {"familyId": family, "brand": "Fixture", "weightGrams": 250, "lengthMm": 300,
+           "widthMm": 200, "heightMm": 30, "ncm": "61091000", "attributes": {"Cor": "Azul", "Tamanho": "M"},
+           "imageUrls": ["https://example.invalid/fixture.jpg"]}
     category = "category-smoke-" + uuid.uuid4().hex
     request(opener, GATEWAY + "/api/categories/" + category, {"name": "Fixture"}, method="PUT", expected=(401,))
     request(opener, GATEWAY + "/api/categories/" + category, {"name": "Fixture"},
             method="PUT", headers=reader, expected=(403,))
     request(opener, GATEWAY + "/api/categories/" + category, {"name": "Fixture"}, method="PUT", headers=admin)
     request(opener, GATEWAY + "/api/products/" + product, {
-        "name": product, "unitPrice": 12.34, "active": True
+        "name": product, "unitPrice": 12.34, "active": True, "sku": sku
     }, method="PUT", headers=admin)
+    request(opener, GATEWAY + "/api/products/" + sibling, {
+        "name": sibling, "unitPrice": 19.90, "active": True,
+        "sku": {**sku, "attributes": {"Cor": "Azul", "Tamanho": "G"}}
+    }, method="PUT", headers=admin)
+    _, family_read, _ = request(opener, BFF + "/api/product-families/" + family)
+    assert family_read["id"] == family
+    _, variants, _ = request(opener, BFF + "/api/product-families/" + family + "/variants")
+    assert {item["id"] for item in variants["content"]} == {product, sibling}
+    request(opener, BFF + "/api/products/" + family, expected=(404,))
+    request(opener, BFF + "/api/product-families/admin/list", expected=(403,))
     request(opener, GATEWAY + "/api/products/" + product + "/category", {"categoryId": category}, method="PUT", headers=admin)
+    parent = "category-parent-" + uuid.uuid4().hex
+    secondary = "category-secondary-" + uuid.uuid4().hex
+    for category_id in (parent, secondary):
+        request(opener, GATEWAY + "/api/categories/" + category_id, {"name": "Fixture"}, method="PUT", headers=admin)
+    parent_url = GATEWAY + "/api/categories/" + category + "/parent"
+    request(opener, parent_url, {"parentId": parent}, method="PUT", headers=reader, expected=(403,))
+    request(opener, parent_url, {"parentId": parent}, method="PUT", headers=admin)
+    request(opener, GATEWAY + "/api/categories/" + parent + "/parent", {"parentId": category},
+            method="PUT", headers=admin, expected=(400,))
+    categories_url = GATEWAY + "/api/products/" + product + "/categories"
+    request(opener, categories_url, {"categoryIds": [category, secondary]}, method="PUT", headers=reader, expected=(403,))
+    _, classified, _ = request(opener, categories_url, {"categoryIds": [category, secondary]}, method="PUT", headers=admin)
+    assert classified["categoryId"] == category and classified["categoryIds"] == [category, secondary]
+    _, hierarchy, _ = request(opener, BFF + "/api/products?categoryId=" + parent)
+    assert hierarchy["page"]["totalElements"] == 1 and hierarchy["content"][0]["id"] == product
+    _, secondary_catalog, _ = request(opener, BFF + "/api/products?categoryId=" + secondary)
+    assert secondary_catalog["page"]["totalElements"] == 1 and secondary_catalog["content"][0]["id"] == product
     _, catalog, _ = request(opener, BFF + "/api/products?categoryId=" + category)
     assert len(catalog["content"]) == 1 and catalog["content"][0]["id"] == product
     assert catalog["content"][0]["unitPrice"] == 12.34 and catalog["content"][0]["currency"] == "BRL"
@@ -323,7 +360,18 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
     assert not stock["inStock"]
     stock_url = GATEWAY + "/api/inventory/stock/" + product
     request(opener, stock_url, headers=reader, expected=(403,))
-    request(opener, stock_url + "/adjustments", {"adjustmentId": str(uuid.uuid4()), "delta": 3}, headers=admin)
+    location = "location-smoke-" + uuid.uuid4().hex
+    request(opener, GATEWAY + "/api/inventory/locations/" + location, {"name": "Fixture local"},
+            method="PUT", headers=reader, expected=(403,))
+    request(opener, GATEWAY + "/api/inventory/locations/" + location, {"name": "Fixture local"},
+            method="PUT", headers=admin)
+    request(opener, stock_url + "/adjustments", {"adjustmentId": str(uuid.uuid4()), "delta": 1}, headers=admin)
+    request(opener, stock_url + "/adjustments", {"adjustmentId": str(uuid.uuid4()), "delta": 2, "locationId": location},
+            headers=admin)
+    request(opener, stock_url + "/adjustments", {"adjustmentId": str(uuid.uuid4()), "delta": 5, "locationId": location,
+                                             "condition": "DAMAGED"}, headers=admin)
+    _, sibling_stock, _ = request(opener, BFF + "/api/inventory/availability/" + sibling)
+    assert not sibling_stock["inStock"]
     _, stock, _ = request(opener, BFF + "/api/inventory/availability/" + product)
     assert stock["inStock"]
     body = {"items": [{"productId": product, "quantity": 2}], "paymentMethod": "PIX"}
@@ -334,14 +382,16 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
             headers=csrf_headers, expected=(404,))
     address_url = BFF + "/api/customers/me/addresses"
     address = {"label": "Checkout", "purpose": "BOTH", "recipient": "Fixture",
-               "street": "Street", "number": "10", "city": "City", "region": "Region",
-               "postalCode": "12345", "countryCode": "BR"}
+               "street": "Street", "number": "10", "city": "São Paulo", "region": "SP",
+               "postalCode": "01000-000", "countryCode": "BR"}
     _, billing, _ = request(opener, address_url, {**address, "purpose": "BILLING"},
                             headers=csrf_headers, expected=(201,))
     request(opener, BFF + "/api/orders", {**body, "shippingAddressId": billing["id"]},
             headers=csrf_headers, expected=(400,))
     _, shipping, _ = request(opener, address_url, address, headers=csrf_headers, expected=(201,))
     body.update(shippingAddressId=shipping["id"], billingAddressId=shipping["id"])
+    request(opener, BFF + "/api/orders", {**body, "items": [{"productId": family, "quantity": 1}]},
+            headers=csrf_headers, expected=(404,))
     if additional_buyer:
         additional, bearer, _ = additional_buyer
         _, profile, _ = request(additional, GATEWAY + "/api/customers/me", headers=bearer)
@@ -350,6 +400,24 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
         assert own_address["id"] == shipping["id"]
         request(additional, GATEWAY + "/api/customers/me/addresses/" + foreign_address_id,
                 headers=bearer, expected=(404,))
+    discounts_url = GATEWAY + "/api/orders/admin/discounts"
+    request(opener, discounts_url, headers=reader, expected=(403,))
+    request(opener, BFF + "/api/orders/admin/discounts", headers=csrf_headers, expected=(403,))
+    now = datetime.now(timezone.utc)
+    terms = {"name": "Fixture", "productId": product, "startsAt": (now - timedelta(minutes=1)).isoformat(),
+             "endsAt": (now + timedelta(hours=2)).isoformat(), "stackable": True}
+    _, promotion, _ = request(opener, discounts_url, {**terms, "kind": "PERCENT", "value": 10},
+                              headers=admin, expected=(201,))
+    code = "SMOKE-" + uuid.uuid4().hex[:16]
+    _, coupon, _ = request(opener, discounts_url, {**terms, "kind": "FIXED", "value": 3, "couponCode": code,
+                                                  "maxUses": 1, "maxUsesPerCustomer": 1}, headers=admin, expected=(201,))
+    body["couponCode"] = code.lower()
+    request(opener, BFF + "/api/orders/quote", body, expected=(403,))
+    _, quoted, _ = request(opener, BFF + "/api/orders/quote", body, headers=csrf_headers)
+    assert quoted["pricing"]["subtotal"] == 24.68 and quoted["pricing"]["discountAmount"] == 5.47
+    assert quoted["pricing"]["totalAmount"] == 19.21 and quoted["pricing"]["shippingAmount"] is None
+    assert [item["ruleId"] for item in quoted["pricing"]["discounts"]] == [promotion["id"], coupon["id"]]
+    request(opener, BFF + "/api/orders", {**body, "expectedTotal": 24.68}, headers=csrf_headers, expected=(409,))
     insufficient = {**body, "items": [{"productId": product, "quantity": 4}]}
     failure_headers = {**csrf_headers, "Idempotency-Key": str(uuid.uuid4())}
     _, rejected, _ = request(opener, BFF + "/api/orders", insufficient, headers=failure_headers, expected=(201,))
@@ -369,11 +437,21 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
             method="PUT", headers=csrf_headers, expected=(403,))
     request(opener, BFF + "/api/inventory/stock/" + product + "/adjustments",
             {"adjustmentId": str(uuid.uuid4()), "delta": 10}, headers=csrf_headers, expected=(403,))
+    _, quoted, _ = request(opener, BFF + "/api/orders/quote", body, headers=csrf_headers)
+    assert quoted["pricing"]["totalAmount"] == 19.21, "Compensação deve liberar o único uso do cupom"
+    body["expectedTotal"] = quoted["pricing"]["totalAmount"]
     creation_headers = {**csrf_headers, "Idempotency-Key": str(uuid.uuid4())}
     _, order, _ = request(opener, BFF + "/api/orders", body, headers=creation_headers, expected=(201,))
     order_id = order["id"]
     try:
-        assert order["customerId"] == subject and order["totalAmount"] == 24.68
+        assert order["customerId"] == subject and order["totalAmount"] == 19.21
+        assert order["pricing"] == quoted["pricing"]
+        request(opener, BFF + "/api/orders/quote", body, headers=csrf_headers, expected=(400,))
+        for rule in (promotion, coupon):
+            request(opener, discounts_url + "/" + rule["id"] + "/deactivate", {}, headers=admin, expected=(204,))
+        snapshot = order["items"][0]["sku"]
+        assert snapshot["familyId"] == family and snapshot["attributes"] == {"cor": "Azul", "tamanho": "M"}
+        assert snapshot["ncm"] == "61091000" and snapshot["weightGrams"] == 250
         assert order["shippingAddress"]["addressId"] == shipping["id"] and order["shippingAddress"]["number"] == "10"
         assert order["billingAddress"] == order["shippingAddress"]
         request(opener, address_url + "/" + shipping["id"], {**address, "number": "20"},
@@ -381,11 +459,16 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
         request(opener, address_url + "/" + shipping["id"] + "/archive", {},
                 headers=csrf_headers, expected=(204,))
         request(opener, BFF + "/api/orders", body, headers=csrf_headers, expected=(404,))
+        request(opener, GATEWAY + "/api/products/" + product, {
+            "name": product, "unitPrice": 99.00, "active": True,
+            "sku": {**sku, "attributes": {"Cor": "Verde", "Tamanho": "M"}}
+        }, method="PUT", headers=admin)
         request(opener, GATEWAY + "/api/products/" + product + "/deactivate", {}, headers=admin)
         request(opener, BFF + "/api/products/" + product, expected=(404,))
         _, repeated, _ = request(opener, BFF + "/api/orders", body, headers=creation_headers, expected=(201,))
         assert repeated["id"] == order_id and repeated["shippingAddress"]["number"] == "10"
-        assert repeated["totalAmount"] == 24.68
+        assert repeated["totalAmount"] == 19.21 and repeated["items"][0]["sku"] == snapshot
+        assert repeated["pricing"] == order["pricing"]
         request(opener, BFF + "/api/orders", {**body, "billingAddressId": billing["id"]},
                 headers=creation_headers, expected=(409,))
         request(opener, GATEWAY + "/api/orders/" + order_id, headers=reader, expected=(404,))
@@ -399,10 +482,12 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
         assert inspected["customerId"] == subject
         wait_order(opener, order_id, "AWAITING_PAYMENT")
         _, payment, _ = request(opener, GATEWAY + "/api/payments/orders/" + order_id, headers=admin)
-        assert payment["status"] == "PENDING" and payment["amount"] == 24.68
+        assert payment["status"] == "PENDING" and payment["amount"] == 19.21
         request(opener, GATEWAY + "/api/payments/orders/" + order_id, headers=reader, expected=(403,))
         _, stock, _ = request(opener, stock_url, headers=admin)
         assert stock["availableQuantity"] == 1
+        _, reservation, _ = request(opener, GATEWAY + "/api/inventory/reservations/" + order_id, headers=admin)
+        assert reservation["allocations"] == [{"productId": product, "locationId": location, "quantity": 2}]
         if additional_buyer:
             additional, bearer, _ = additional_buyer
             _, owned, _ = request(additional, GATEWAY + "/api/orders/" + order_id, headers=bearer)
@@ -414,7 +499,7 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
             request(additional, GATEWAY + "/api/payments/orders/" + order_id, headers=bearer, expected=(403,))
             request(additional, GATEWAY + "/api/orders/" + order_id + "/cancel", {}, headers=bearer)
             print("Cliente OAuth adicional: perfil e pedido próprios, endereço alheio recusado, replay e cancelamento")
-        print("Pedido autenticado: CSRF, proprietário, idempotência, reserva Kafka")
+        print("Pedido autenticado: CSRF, proprietário, descontos, cupom, idempotência, reserva Kafka")
     finally:
         request(opener, BFF + "/api/orders/" + order_id + "/cancel", {}, headers=csrf_headers)
     wait_order(opener, order_id, "CANCELLED")
@@ -422,6 +507,9 @@ def checkout(opener, session, subject, other, other_session, foreign_address_id,
     assert payment["status"] == "CANCELLED"
     _, stock, _ = request(opener, stock_url, headers=admin)
     assert stock["availableQuantity"] == 3
+    _, balances, _ = request(opener, stock_url + "/locations", headers=admin)
+    assert {(balance["locationId"], balance["condition"]): balance["availableQuantity"] for balance in balances} == {
+        ("principal", "SELLABLE"): 1, (location, "SELLABLE"): 2, (location, "DAMAGED"): 5}
     print("Cancelamento e saldo restaurado")
 
 
@@ -438,15 +526,25 @@ def customer_profile(opener, session, subject):
     request(opener, GATEWAY + "/api/customers/me",
             headers=fixture_headers(opener, ("customers.read",)), expected=(401,))
     address = {"label": "Home", "purpose": "BOTH", "recipient": "Fixture",
-               "street": "Street", "number": "1", "city": "City", "region": "Region",
-               "postalCode": "12345", "countryCode": "BR"}
+               "street": "Street", "number": "1", "city": "São Paulo", "region": "SP",
+               "postalCode": "01000000", "countryCode": "BR", "defaultShipping": True, "defaultBilling": True}
     _, created, _ = request(opener, url + "/addresses", address, headers=headers, expected=(201,))
+    assert created["postalCode"] == "01000-000" and created["defaultShipping"] and created["defaultBilling"]
     address_url = url + "/addresses/" + created["id"]
     _, listed, _ = request(opener, url + "/addresses")
     assert len(listed["content"]) == 1
     address["number"] = "2"
     _, changed, _ = request(opener, address_url, address, method="PUT", headers=headers)
     assert changed["number"] == "2"
+    _, shipping, _ = request(opener, url + "/addresses", {**address, "purpose": "SHIPPING", "defaultBilling": False},
+                             headers=headers, expected=(201,))
+    _, billing, _ = request(opener, url + "/addresses", {**address, "purpose": "BILLING", "defaultShipping": False},
+                            headers=headers, expected=(201,))
+    request(opener, url + "/addresses", address, headers=headers, expected=(409,))
+    _, changed, _ = request(opener, address_url)
+    assert not changed["defaultShipping"] and not changed["defaultBilling"]
+    request(opener, url + "/addresses/" + shipping["id"] + "/archive", {}, headers=headers, expected=(204,))
+    request(opener, url + "/addresses/" + billing["id"] + "/archive", {}, headers=headers, expected=(204,))
     other = browser()
     email, password, other_subject = create_identity()
     other_session = authenticate(other, email, password, other_subject)

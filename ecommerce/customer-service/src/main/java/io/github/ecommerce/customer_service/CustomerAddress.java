@@ -2,11 +2,17 @@ package io.github.ecommerce.customer_service;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Entity
 @Table(name = "customer_addresses")
 class CustomerAddress {
+    private static final Set<String> BRAZILIAN_STATES = Set.of("AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+        "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO");
     @Id
     UUID id;
     @Column(nullable = false, length = 255)
@@ -37,6 +43,10 @@ class CustomerAddress {
     @Column(nullable = false)
     boolean active;
     @Column(nullable = false)
+    boolean defaultShipping;
+    @Column(nullable = false)
+    boolean defaultBilling;
+    @Column(nullable = false)
     Instant updatedAt;
 
     enum Purpose { SHIPPING, BILLING, BOTH }
@@ -50,6 +60,12 @@ class CustomerAddress {
     }
 
     void update(CustomerController.AddressRequest request) {
+        String normalizedRegion = request.region().strip().toUpperCase(Locale.ROOT);
+        String cep = request.postalCode().strip();
+        if (!"BR".equalsIgnoreCase(request.countryCode()) || !BRAZILIAN_STATES.contains(normalizedRegion) ||
+            !cep.matches("[0-9]{5}-?[0-9]{3}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um endereço brasileiro com UF e CEP válidos.");
+        }
         label = request.label().strip();
         purpose = request.purpose();
         recipient = request.recipient().strip();
@@ -58,14 +74,19 @@ class CustomerAddress {
         complement = request.complement();
         district = request.district();
         city = request.city().strip();
-        region = request.region().strip();
-        postalCode = request.postalCode().strip();
-        countryCode = request.countryCode();
+        region = normalizedRegion;
+        postalCode = cep.replace("-", "");
+        postalCode = postalCode.substring(0, 5) + "-" + postalCode.substring(5);
+        countryCode = "BR";
+        if (purpose == Purpose.BILLING) defaultShipping = false;
+        if (purpose == Purpose.SHIPPING) defaultBilling = false;
         updatedAt = Instant.now();
     }
 
     void archive() {
         active = false;
+        defaultShipping = false;
+        defaultBilling = false;
         updatedAt = Instant.now();
     }
 }

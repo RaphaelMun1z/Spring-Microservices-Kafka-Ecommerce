@@ -31,13 +31,16 @@ public class InventoryService {
     private final JdbcTemplate jdbc;
     private final SagaOutbox outbox;
     private final Validator validator;
+    private final StockLocations locations;
 
-    public InventoryService(InventoryRepository inventory, ReservationRepository reservations, JdbcTemplate jdbc, SagaOutbox outbox, Validator validator) {
+    public InventoryService(InventoryRepository inventory, ReservationRepository reservations, JdbcTemplate jdbc, SagaOutbox outbox,
+        Validator validator, StockLocations locations) {
         this.inventory = inventory;
         this.reservations = reservations;
         this.jdbc = jdbc;
         this.outbox = outbox;
         this.validator = validator;
+        this.locations = locations;
     }
 
     @Transactional
@@ -69,8 +72,11 @@ public class InventoryService {
             }
             stocks.put(productId, stock);
         });
+        var allocations = locations.plan(quantities, stocks);
         quantities.forEach((productId, quantity) -> stocks.get(productId).reserve(quantity));
-        return reservations.saveAndFlush(new Reservation(orderId, quantities));
+        var reservation = reservations.saveAndFlush(new Reservation(orderId, quantities));
+        locations.reserve(reservation.getId(), allocations);
+        return reservation;
     }
 
     @Transactional
@@ -184,8 +190,11 @@ public class InventoryService {
             }
             stocks.put(productId, stock);
         });
+        var allocations = locations.allocations(reservation.getId());
+        locations.validateRelease(reservation.getItems(), stocks, allocations);
         reservation.release();
         reservation.getItems().forEach((productId, quantity) -> stocks.get(productId).release(quantity));
+        locations.release(allocations);
     }
 
     private Inventory lockStock(String productId) {
@@ -220,6 +229,6 @@ public class InventoryService {
             .map(entry -> new InventoryItemResDTO(entry.getKey(), entry.getValue()))
             .toList();
         return new InventoryResDTO(reservation.getId(), reservation.getOrderId(), items,
-            reservation.getReservedAt(), reservation.getStatus());
+            reservation.getReservedAt(), reservation.getStatus(), locations.allocations(reservation.getId()));
     }
 }

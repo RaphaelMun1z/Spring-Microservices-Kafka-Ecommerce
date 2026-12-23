@@ -36,7 +36,7 @@ class OrderCheckoutTests {
     private final CustomerClient customers = mock(CustomerClient.class);
     private final SagaOutbox outbox = mock(SagaOutbox.class);
     private final OrderService service = new OrderService(outbox, orders, products, customers,
-        mock(JdbcTemplate.class), "ecommerce-bff, mobile-shop, ecommerce-bff");
+        mock(JdbcTemplate.class), new io.github.ecommerce.order_service.services.PricingService(mock(JdbcTemplate.class)), "ecommerce-bff, mobile-shop, ecommerce-bff");
 
     @AfterEach
     void clearIdentity() {

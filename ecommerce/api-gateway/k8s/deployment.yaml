@@ -74,7 +74,7 @@ spec:
               mountPath: /tmp
 
           # Imagem Docker utilizada pelo container.
-          image: api-gateway:1.8
+          image: api-gateway:1.11
 
           # Busca a imagem somente se ela não existir no Node.
           imagePullPolicy: IfNotPresent

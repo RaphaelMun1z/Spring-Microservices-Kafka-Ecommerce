@@ -101,7 +101,7 @@ services:
 
   bff:
     profiles: [bff]
-    image: ecommerce-bff:0.5
+    image: ecommerce-bff:0.7
     build:
       context: ./bff
     environment:

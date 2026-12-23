@@ -99,14 +99,23 @@ class CustomerController {
         @NotBlank @Size(max = 120) String city,
         @NotBlank @Size(max = 120) String region,
         @NotBlank @Size(max = 24) String postalCode,
-        @NotBlank @Pattern(regexp = "[A-Z]{2}") String countryCode) {}
+        @NotBlank @Pattern(regexp = "(?i)BR") String countryCode,
+        Boolean defaultShipping,
+        Boolean defaultBilling) {
+        AddressRequest(String label, CustomerAddress.Purpose purpose, String recipient, String street, String number,
+            String complement, String district, String city, String region, String postalCode, String countryCode) {
+            this(label, purpose, recipient, street, number, complement, district, city, region, postalCode, countryCode,
+                null, null);
+        }
+    }
 
     record AddressResponse(UUID id, String label, CustomerAddress.Purpose purpose, String recipient,
         String street, String number, String complement, String district, String city, String region,
-        String postalCode, String countryCode, Instant updatedAt) {
+        String postalCode, String countryCode, Instant updatedAt, boolean defaultShipping, boolean defaultBilling) {
         static AddressResponse from(CustomerAddress a) {
             return new AddressResponse(a.id, a.label, a.purpose, a.recipient, a.street, a.number,
-                a.complement, a.district, a.city, a.region, a.postalCode, a.countryCode, a.updatedAt);
+                a.complement, a.district, a.city, a.region, a.postalCode, a.countryCode, a.updatedAt,
+                a.defaultShipping, a.defaultBilling);
         }
     }
 }
