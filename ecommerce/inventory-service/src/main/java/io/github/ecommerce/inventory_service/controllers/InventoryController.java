@@ -46,4 +46,19 @@ public class InventoryController implements InventoryControllerContract {
             .status(HttpStatus.CREATED)
             .body(response);
     }
+
+    @GetMapping("/reservations/{orderId}")
+    public InventoryResDTO getReservation(@PathVariable String orderId) {
+        return inventoryService.findReservation(orderId);
+    }
+
+    @PostMapping("/reservations/{orderId}/confirm")
+    public InventoryResDTO confirm(@PathVariable String orderId) {
+        return inventoryService.confirm(orderId);
+    }
+
+    @PostMapping("/reservations/{orderId}/release")
+    public InventoryResDTO release(@PathVariable String orderId) {
+        return inventoryService.release(orderId);
+    }
 }

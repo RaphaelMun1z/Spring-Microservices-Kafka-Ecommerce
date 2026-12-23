@@ -43,22 +43,20 @@ spec:
       # antes que o Kubernetes force seu encerramento.
       terminationGracePeriodSeconds: 60
 
-      # Regras utilizadas pelo kube-scheduler para distribuir os Pods.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir: {}
       topologySpreadConstraints:
-        # Diferença máxima de um Pod entre Nodes elegíveis no agendamento.
         - maxSkew: 1
-
-          # Define qual label dos Nodes será usada para distribuir os Pods.
-          # Neste caso, a distribuição ocorre entre diferentes Nodes.
           topologyKey: kubernetes.io/hostname
-
-          # Impede o agendamento caso a regra de distribuição seja violada.
-          whenUnsatisfiable: DoNotSchedule
-
-          # Considera na distribuição apenas Nodes com restrições toleradas pelo Pod.
-          nodeTaintsPolicy: Honor
-
-          # Identifica quais Pods serão considerados na distribuição.
+          whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
               app: inventory-service
@@ -66,9 +64,17 @@ spec:
       # Containers que serão executados dentro de cada Pod.
       containers:
         - name: inventory-service
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
 
           # Imagem Docker utilizada pelo container.
-          image: inventory-service:1.2
+          image: inventory-service:1.6
 
           # Busca a imagem somente se ela não existir no Node.
           imagePullPolicy: IfNotPresent
@@ -84,7 +90,12 @@ spec:
           env:
             # Ativa o perfil Kubernetes do Spring Boot.
             - name: SPRING_PROFILES_ACTIVE
-              value: "k8s"
+              value: "k8s,local"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-db
+                  key: password
 
             # Configura a memória heap inicial (128 MiB) e máxima (256 MiB).
             - name: JAVA_TOOL_OPTIONS

@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../api-gateway/k8s
+  - ../../order-service/k8s
+  - ../../customer-service/k8s
+  - ../../product-service/k8s
+  - ../../inventory-service/k8s
+  - ../../payment-service/k8s
+  - ../../infrastructure/kafka
+  - ../../infrastructure/postgres
+  - bff.yaml
+  - network-policies.yaml
+patches:
+  - target:
+      kind: Service
+      name: api-gateway
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: ClusterIP
+      - op: remove
+        path: /spec/externalTrafficPolicy
+  - target:
+      kind: Deployment
+      name: api-gateway|order-service|inventory-service|payment-service|customer-service|product-service
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: k8s
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom
+        value:
+          - configMapRef:
+              name: oidc-config

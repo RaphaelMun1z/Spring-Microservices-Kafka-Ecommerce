@@ -2,6 +2,8 @@ name: ecommerce
 
 include:
     - infrastructure/kafka/compose.yaml
+    - infrastructure/postgres/compose.yaml
+    - infrastructure/observability/compose.yaml
 
 services:
     kafka-init:
@@ -17,7 +19,7 @@ services:
             - |
                 set -e
 
-                for topic in order.created inventory.reserved payment.completed
+                for topic in order.created inventory.reserved payment.completed ecommerce.inventory.commands.v1 ecommerce.payment.commands.v1 ecommerce.order.events.v1 ecommerce.inventory.commands.v1.DLT ecommerce.payment.commands.v1.DLT ecommerce.order.events.v1.DLT
                 do
                   /opt/kafka/bin/kafka-topics.sh \
                     --bootstrap-server kafka-broker:29092 \
@@ -31,14 +33,22 @@ services:
         restart: "no"
 
     api-gateway:
-        image: api-gateway:1.3
+        profiles: [apps]
+        image: api-gateway:1.8
 
         build:
             context: ./api-gateway
             dockerfile: Dockerfile
 
         environment:
-            SPRING_PROFILES_ACTIVE: docker
+            SPRING_PROFILES_ACTIVE: ${ECOMMERCE_SPRING_PROFILES:-docker,local}
+            OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-}
+            OIDC_JWKS_URI: ${OIDC_JWKS_URI:-}
+            OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+            TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-false}
+            TRACE_SAMPLE_RATE: ${TRACE_SAMPLE_RATE:-0.1}
+            OTEL_TRACE_ENDPOINT: http://tempo:4318/v1/traces
+            JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
 
         ports:
             - "127.0.0.1:8765:8765"
@@ -50,62 +60,175 @@ services:
                 condition: service_started
             payment-service:
                 condition: service_started
+            customer-service:
+                condition: service_started
+            product-service:
+                condition: service_started
 
+        mem_limit: 512m
         restart: unless-stopped
 
     inventory-service:
-        image: inventory-service:1.2
+        profiles: [apps]
+        image: inventory-service:1.6
 
         build:
             context: ./inventory-service
             dockerfile: Dockerfile
 
         environment:
-            SPRING_PROFILES_ACTIVE: docker
+            SPRING_PROFILES_ACTIVE: ${ECOMMERCE_SPRING_PROFILES:-docker,local}
+            OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-}
+            OIDC_JWKS_URI: ${OIDC_JWKS_URI:-}
+            OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+            TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-false}
+            TRACE_SAMPLE_RATE: ${TRACE_SAMPLE_RATE:-0.1}
+            OTEL_TRACE_ENDPOINT: http://tempo:4318/v1/traces
+            DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-}
+            JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
 
         expose:
             - "8200"
 
         depends_on:
+            postgres:
+                condition: service_healthy
+            postgres-init:
+                condition: service_completed_successfully
             kafka-init:
                 condition: service_completed_successfully
 
+        mem_limit: 512m
         restart: unless-stopped
 
     order-service:
-        image: order-service:1.2
+        profiles: [apps]
+        image: order-service:1.9
 
         build:
             context: ./order-service
             dockerfile: Dockerfile
 
         environment:
-            SPRING_PROFILES_ACTIVE: docker
+            SPRING_PROFILES_ACTIVE: ${ECOMMERCE_SPRING_PROFILES:-docker,local}
+            OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-}
+            OIDC_JWKS_URI: ${OIDC_JWKS_URI:-}
+            OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+            ORDER_OIDC_CLIENT_ID: ${BFF_CLIENT_ID:-ecommerce-bff}
+            CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS: ${CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS:-}
+            TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-false}
+            TRACE_SAMPLE_RATE: ${TRACE_SAMPLE_RATE:-0.1}
+            OTEL_TRACE_ENDPOINT: http://tempo:4318/v1/traces
+            DB_PASSWORD: ${ORDER_DB_PASSWORD:-}
+            JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
 
         expose:
             - "8300"
 
         depends_on:
+            postgres:
+                condition: service_healthy
+            postgres-init:
+                condition: service_completed_successfully
             kafka-init:
                 condition: service_completed_successfully
 
+        mem_limit: 512m
         restart: unless-stopped
 
     payment-service:
-        image: payment-service:1.2
+        profiles: [apps]
+        image: payment-service:1.5
 
         build:
             context: ./payment-service
             dockerfile: Dockerfile
 
         environment:
-            SPRING_PROFILES_ACTIVE: docker
+            SPRING_PROFILES_ACTIVE: ${ECOMMERCE_SPRING_PROFILES:-docker,local}
+            OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-}
+            OIDC_JWKS_URI: ${OIDC_JWKS_URI:-}
+            OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+            PAYMENT_OIDC_CLIENT_ID: ${BFF_CLIENT_ID:-ecommerce-bff}
+            CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS: ${CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS:-}
+            MERCADO_PAGO_MODE: ${MERCADO_PAGO_MODE:-disabled}
+            MERCADO_PAGO_TEST_ACCESS_TOKEN: ${MERCADO_PAGO_TEST_ACCESS_TOKEN:-}
+            MERCADO_PAGO_TEST_WEBHOOK_SECRET: ${MERCADO_PAGO_TEST_WEBHOOK_SECRET:-}
+            MERCADO_PAGO_TEST_SELLER_ID: ${MERCADO_PAGO_TEST_SELLER_ID:-}
+            MERCADO_PAGO_PRODUCTION_ACCESS_TOKEN: ${MERCADO_PAGO_PRODUCTION_ACCESS_TOKEN:-}
+            MERCADO_PAGO_PRODUCTION_WEBHOOK_SECRET: ${MERCADO_PAGO_PRODUCTION_WEBHOOK_SECRET:-}
+            MERCADO_PAGO_PRODUCTION_SELLER_ID: ${MERCADO_PAGO_PRODUCTION_SELLER_ID:-}
+            TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-false}
+            TRACE_SAMPLE_RATE: ${TRACE_SAMPLE_RATE:-0.1}
+            OTEL_TRACE_ENDPOINT: http://tempo:4318/v1/traces
+            DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-}
+            JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
 
         expose:
             - "8400"
 
         depends_on:
+            postgres:
+                condition: service_healthy
+            postgres-init:
+                condition: service_completed_successfully
             kafka-init:
                 condition: service_completed_successfully
 
+        mem_limit: 512m
+        restart: unless-stopped
+
+
+    customer-service:
+        profiles: [apps]
+        image: customer-service:0.2
+        build:
+            context: ./customer-service
+            dockerfile: Dockerfile
+        environment:
+            SPRING_PROFILES_ACTIVE: docker
+            OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-http://127.0.0.1:4444/}
+            OIDC_JWKS_URI: ${OIDC_JWKS_URI:-http://hydra:4444/.well-known/jwks.json}
+            OIDC_AUDIENCE: ${OIDC_AUDIENCE:-https://ecommerce.example.invalid/api}
+            CUSTOMER_OIDC_CLIENT_ID: ${BFF_CLIENT_ID:-ecommerce-bff}
+            CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS: ${CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS:-}
+            TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-false}
+            TRACE_SAMPLE_RATE: ${TRACE_SAMPLE_RATE:-0.1}
+            OTEL_TRACE_ENDPOINT: http://tempo:4318/v1/traces
+            DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:-}
+            JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+        expose:
+            - "8100"
+        depends_on:
+            postgres:
+                condition: service_healthy
+            postgres-init:
+                condition: service_completed_successfully
+        mem_limit: 512m
+        restart: unless-stopped
+
+    product-service:
+        profiles: [apps]
+        image: product-service:0.2
+        build:
+            context: ./product-service
+            dockerfile: Dockerfile
+        environment:
+            SPRING_PROFILES_ACTIVE: ${ECOMMERCE_SPRING_PROFILES:-docker,local}
+            OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-}
+            OIDC_JWKS_URI: ${OIDC_JWKS_URI:-}
+            OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+            DB_PASSWORD: ${PRODUCT_DB_PASSWORD:-}
+            JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+            TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-false}
+            TRACE_SAMPLE_RATE: ${TRACE_SAMPLE_RATE:-0.1}
+            OTEL_TRACE_ENDPOINT: http://tempo:4318/v1/traces
+        expose:
+            - "8150"
+        depends_on:
+            postgres:
+                condition: service_healthy
+            postgres-init:
+                condition: service_completed_successfully
+        mem_limit: 512m
         restart: unless-stopped

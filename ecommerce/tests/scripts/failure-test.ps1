@@ -44,7 +44,7 @@ try {
         -Replicas 3
 
     $initialPods = @(
-        Wait-OrderDiscovery -Replicas 3
+        Wait-OrderEndpoints -Replicas 3
     )
 
     Invoke-Warmup

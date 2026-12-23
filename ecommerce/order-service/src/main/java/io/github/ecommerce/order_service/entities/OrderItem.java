@@ -1,19 +1,56 @@
 package io.github.ecommerce.order_service.entities;
 
+import jakarta.persistence.*;
+import io.github.ecommerce.order_service.exceptions.models.BusinessException;
+
 import java.math.BigDecimal;
 import java.util.UUID;
 
+@Entity
+@Table(name = "order_items")
 public class OrderItem {
-    private final String id;
-    private final String productId;
-    private final Integer quantity;
-    private final BigDecimal unitPrice;
+    @Id
+    @Column(length = 36)
+    private String id;
+    @Column(nullable = false, length = 100)
+    private String productId;
+    @Column(length = 160)
+    private String productName;
+    @Column(nullable = false)
+    private Integer quantity;
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal unitPrice;
+
+    protected OrderItem() {}
 
     public OrderItem(String productId, Integer quantity, BigDecimal unitPrice) {
+        this(productId, null, quantity, unitPrice);
+    }
+
+    public OrderItem(String productId, String productName, Integer quantity, BigDecimal unitPrice) {
+        if (productId == null || productId.isBlank() || productId.length() > 100 || quantity == null || quantity <= 0) {
+            throw new BusinessException("Item do pedido inválido.");
+        }
+        if (productName != null && (productName.isBlank() || productName.length() > 160)) {
+            throw new BusinessException("Nome do produto inválido.");
+        }
         this.id = UUID.randomUUID().toString();
         this.productId = productId;
+        this.productName = productName;
         this.quantity = quantity;
-        this.unitPrice = unitPrice;
+        this.unitPrice = validatePrice(unitPrice);
+    }
+
+    public static BigDecimal validatePrice(BigDecimal unitPrice) {
+        if (unitPrice == null || unitPrice.signum() <= 0 ||
+            unitPrice.compareTo(new BigDecimal("999999999999.99")) > 0) {
+            throw new BusinessException("Preço inválido.");
+        }
+        try {
+            return unitPrice.setScale(2, java.math.RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new BusinessException("Preço deve ter até duas casas decimais.");
+        }
     }
 
     public String getId() {
@@ -23,6 +60,8 @@ public class OrderItem {
     public String getProductId() {
         return productId;
     }
+
+    public String getProductName() { return productName; }
 
     public Integer getQuantity() {
         return quantity;

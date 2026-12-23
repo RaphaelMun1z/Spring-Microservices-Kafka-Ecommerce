@@ -1,0 +1,16 @@
+# Opcional, em conjunto com compose.identity.yaml e APIs protegidas.
+services:
+  prometheus:
+    volumes:
+      - type: bind
+        source: ./.env.prometheus-config.yaml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.env.prometheus
+        target: /run/secrets/prometheus-client
+        read_only: true
+        bind:
+          create_host_path: false

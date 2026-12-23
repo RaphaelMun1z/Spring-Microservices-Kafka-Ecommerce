@@ -1,0 +1,181 @@
+name: Ecommerce CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        module: [api-gateway, order-service, inventory-service, payment-service, customer-service, product-service, bff]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ecommerce_test
+          POSTGRES_USER: ecommerce_test
+          POSTGRES_PASSWORD: ephemeral-ci-test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ecommerce_test -d ecommerce_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RUN_POSTGRES_TESTS: "true"
+      TEST_DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/ecommerce_test
+      TEST_DATABASE_USERNAME: ecommerce_test
+      TEST_DATABASE_PASSWORD: ephemeral-ci-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: ecommerce/${{ matrix.module }}/pom.xml
+      - name: Build e testes
+        working-directory: ecommerce/${{ matrix.module }}
+        run: mvn -B verify
+
+  integration:
+    runs-on: ubuntu-latest
+    needs: backend
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: ecommerce
+    env:
+      POSTGRES_PASSWORD: ci-bootstrap-only
+      ORDER_DB_PASSWORD: ci-order-only
+      INVENTORY_DB_PASSWORD: ci-inventory-only
+      PAYMENT_DB_PASSWORD: ci-payment-only
+      CUSTOMER_DB_PASSWORD: ci-customer-only
+      PRODUCT_DB_PASSWORD: ci-product-only
+      GRAFANA_ADMIN_PASSWORD: ci-observability-only
+      COMPOSE_PARALLEL_LIMIT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: ecommerce/order-service/pom.xml
+      - name: Validar Compose e Kustomize
+        run: |
+          docker compose --profile apps --profile observability config --quiet
+          kubectl kustomize . > /tmp/ecommerce-kustomize.yaml
+          kubectl kustomize overlays/protected > /tmp/ecommerce-protected.yaml
+          kubectl kustomize overlays/local-observability > /tmp/ecommerce-observability.yaml
+          for file in /tmp/ecommerce-kustomize.yaml /tmp/ecommerce-protected.yaml /tmp/ecommerce-observability.yaml; do
+            docker run --rm -i ghcr.io/yannh/kubeconform@sha256:85dbef6b4b312b99133decc9c6fc9495e9fc5f92293d4ff3b7e1b30f5611823c -strict -summary -kubernetes-version 1.37.0 < "$file"
+          done
+      - name: Verificar regras de alerta
+        run: |
+          docker run --rm --entrypoint /bin/promtool -v "$PWD/infrastructure/observability/prometheus:/rules:ro" -w /rules prom/prometheus:v3.15.0 test rules alerts.test.yaml
+      - name: Iniciar stack de teste descartável
+        shell: pwsh
+        run: ./scripts/start-dev.ps1 -Apps
+      - name: Aguardar APIs
+        run: |
+          for route in gateway orders inventory payments; do
+            curl --fail --retry 40 --retry-all-errors --retry-delay 3 --max-time 5 \
+              "http://127.0.0.1:8765/api/$route/instance"
+          done
+      - name: Testar persistência, Kafka e recuperação
+        shell: pwsh
+        run: ./tests/scripts/phase1-smoke.ps1 -RestartKafka -RestartPostgres -RestartApps -ReplayKafka
+      - name: Verificar rollback depois do ACK Kafka
+        env:
+          RUN_OUTBOX_ACK_TEST: "true"
+          TEST_DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/order_ack_validation_ci
+          TEST_DATABASE_USERNAME: order_app
+          TEST_DATABASE_PASSWORD: ci-order-only
+          DB_PASSWORD: ci-order-only
+        run: |
+          printf '%s\n' 'CREATE DATABASE order_ack_validation_ci OWNER order_app;' 'REVOKE ALL ON DATABASE order_ack_validation_ci FROM PUBLIC;' | docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1
+          cd order-service
+          mvn -B -Dtest=OutboxAckRecoveryTests test
+      - name: Versionar imagens locais
+        run: |
+          docker tag api-gateway:1.8 "ghcr.io/${GITHUB_REPOSITORY,,}/api-gateway:$GITHUB_SHA"
+          docker tag product-service:0.2 "ghcr.io/${GITHUB_REPOSITORY,,}/product-service:$GITHUB_SHA"
+          docker tag customer-service:0.2 "ghcr.io/${GITHUB_REPOSITORY,,}/customer-service:$GITHUB_SHA"
+          docker tag order-service:1.9 "ghcr.io/${GITHUB_REPOSITORY,,}/order-service:$GITHUB_SHA"
+          docker tag inventory-service:1.6 "ghcr.io/${GITHUB_REPOSITORY,,}/inventory-service:$GITHUB_SHA"
+          docker tag payment-service:1.5 "ghcr.io/${GITHUB_REPOSITORY,,}/payment-service:$GITHUB_SHA"
+      - name: Verificar imagens construídas
+        run: bash scripts/scan-images.sh api-gateway:1.8 order-service:1.9 inventory-service:1.6 payment-service:1.5 customer-service:0.2 product-service:0.2
+      - name: Diagnóstico em falha
+        if: failure()
+        run: docker compose --profile apps ps
+
+  identity:
+    runs-on: ubuntu-latest
+    needs: backend
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ecommerce
+    env:
+      COMPOSE_PARALLEL_LIMIT: "1"
+      TRACING_EXPORT_ENABLED: "true"
+      TRACE_SAMPLE_RATE: "1.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar fixtures de identidade e observabilidade
+        run: python3 -m unittest discover -s tests/scripts -p 'test_*.py' -v
+      - name: Configurar cliente OAuth de fixture adicional
+        run: echo "CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS=bff-buyer-validation-$(python3 -c 'import uuid; print(uuid.uuid4().hex)')" >> "$GITHUB_ENV"
+      - name: Iniciar Ory, BFF e APIs protegidas
+        shell: pwsh
+        run: ./scripts/start-dev.ps1 -Bff
+      - name: Iniciar observabilidade protegida
+        shell: pwsh
+        run: ./scripts/start-observability.ps1 -Protected
+      - name: Validar OIDC, checkout, cliente adicional e renovação
+        run: python3 tests/scripts/bff-smoke.py --refresh --additional-buyer-client "$CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS"
+      - name: Validar revogação pelo provedor
+        run: python3 tests/scripts/bff-smoke.py --provider-revocation
+      - name: Validar MFA e recuperação
+        run: python3 tests/scripts/identity-smoke.py
+      - name: Validar métricas protegidas
+        run: python3 tests/scripts/metrics-smoke.py
+      - name: Validar Prometheus, Grafana, Tempo e logs
+        run: python3 -u tests/scripts/observability-smoke.py --ready-timeout 180
+      - name: Validar expiração de sessão
+        run: |
+          compose=(docker compose -f compose.yaml -f compose.identity.yaml --profile apps --profile identity --profile bff)
+          trap 'BFF_SESSION_TIMEOUT=30m "${compose[@]}" up -d --no-deps --no-build bff' EXIT
+          BFF_SESSION_TIMEOUT=1m "${compose[@]}" up -d --no-deps --no-build bff
+          python3 tests/scripts/bff-smoke.py --session-expiry
+      - name: Versionar e verificar BFF
+        run: |
+          image="$(docker compose -f compose.yaml -f compose.identity.yaml --profile apps --profile identity --profile bff config --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["bff"]["image"])')"
+          docker tag "$image" "ghcr.io/${GITHUB_REPOSITORY,,}/bff:$GITHUB_SHA"
+          bash scripts/scan-images.sh "$image"
+      - name: Diagnóstico em falha
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.identity.yaml --profile apps --profile identity --profile bff --profile observability ps -a
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Analisar dependências, segredos e configurações
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" \
+            aquasec/trivy@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e \
+            fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 /repo

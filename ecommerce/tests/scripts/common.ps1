@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Centraliza configurações, backup e restauração dos HPAs,
-    escala manual, descoberta de endpoints e execução do k6.
+    escala manual, endpoints disponíveis e execução do k6.
 
     Não executa testes sozinho.
 #>
@@ -12,7 +12,7 @@
 $ErrorActionPreference = 'Stop'
 
 # Configurações gerais
-$namespace = 'default'
+$namespace = if ($env:K8S_NAMESPACE) { $env:K8S_NAMESPACE } else { 'default' }
 
 $baseUrl = if ($env:BASE_URL) {
     $env:BASE_URL.TrimEnd('/')
@@ -25,11 +25,13 @@ $testScript = Join-Path $testsDir 'k6/replicas-test.js'
 
 $components = @('api-gateway', 'order-service')
 $originalReplicas = @{}
+$script:kubeContext = $null
 
 
 # Executa comandos Kubernetes e verifica erros.
 function Invoke-Kubectl {
-    $result = & kubectl -n $namespace @args
+    if (-not $script:kubeContext) { throw 'Confirme o contexto local antes do experimento.' }
+    $result = & kubectl --context $script:kubeContext -n $namespace @args
 
     if ($LASTEXITCODE -ne 0) {
         throw "Falha: kubectl $args"
@@ -43,6 +45,7 @@ function Invoke-Kubectl {
 function Initialize-Experiment {
     param([string]$Name)
 
+    $script:kubeContext = $null
     foreach ($command in @('kubectl', 'k6')) {
         Get-Command $command -ErrorAction Stop | Out-Null
     }
@@ -51,7 +54,14 @@ function Initialize-Experiment {
         throw "Arquivo ausente: $testScript"
     }
 
-    Write-Host "Contexto: $(Invoke-Kubectl config current-context)"
+    $context = & kubectl config current-context
+    if ($LASTEXITCODE -ne 0 -or -not $context) { throw "Não foi possível confirmar o contexto." }
+    $context = $context.Trim()
+    if ($context -notin @('minikube', 'ecommerce-local')) {
+        throw "Experimentos de escala/falha restritos aos contextos minikube e ecommerce-local (atual: $context)."
+    }
+    $script:kubeContext = $context
+    Write-Host "Contexto: $context"
 
     Invoke-RestMethod `
         "$baseUrl/api/gateway/instance" `
@@ -79,8 +89,14 @@ function Backup-Cluster {
             get deployment $component `
             -o 'jsonpath={.spec.replicas}'
 
-        $hpa = Invoke-Kubectl get hpa $component -o json |
-            ConvertFrom-Json
+        $hpaJson = Invoke-Kubectl get hpa $component --ignore-not-found -o json
+        if (-not $hpaJson) {
+            continue
+        }
+        $hpa = $hpaJson | ConvertFrom-Json
+        if ($hpa.kind -ne 'HorizontalPodAutoscaler') {
+            continue
+        }
 
         # Remove metadados gerados pelo Kubernetes.
         $fields = @(
@@ -114,6 +130,13 @@ function Set-Replicas {
         [int]$Replicas
     )
 
+    if (Test-Path (Join-Path $resultsDir "$Component.json")) {
+        $patch = '{"spec":{"minReplicas":' + $Replicas + ',"maxReplicas":' + $Replicas + '}}'
+        $patchPath = Join-Path $resultsDir "$Component-patch.json"
+        Set-Content -LiteralPath $patchPath -Value $patch -Encoding ascii
+        Invoke-Kubectl patch hpa $Component --type=merge --patch-file $patchPath | Out-Host
+    }
+
     Invoke-Kubectl scale "deployment/$Component" `
         "--replicas=$Replicas" | Out-Host
 
@@ -122,11 +145,8 @@ function Set-Replicas {
 }
 
 
-# Desativa os HPAs relevantes e fixa um único Gateway.
+# Fixa um único Gateway e ajusta temporariamente seu HPA, se existir.
 function Prepare-Cluster {
-    Invoke-Kubectl delete hpa api-gateway order-service |
-        Out-Host
-
     Set-Replicas -Component 'api-gateway' -Replicas 1
 }
 
@@ -138,21 +158,26 @@ function Restore-Cluster {
     foreach ($component in $components) {
 
         try {
-            Invoke-Kubectl scale "deployment/$component" `
-                "--replicas=$($originalReplicas[$component])" |
-                Out-Host
-        }
-        catch {
-            $problems += "Escala de ${component}: $_"
-        }
-
-        try {
-            Invoke-Kubectl apply `
-                -f (Join-Path $resultsDir "$component.json") |
-                Out-Host
+            $backup = Join-Path $resultsDir "$component.json"
+            if (Test-Path $backup) {
+                $hpa = Get-Content -Raw $backup | ConvertFrom-Json
+                $patch = @{ spec = @{ minReplicas = $hpa.spec.minReplicas; maxReplicas = $hpa.spec.maxReplicas } } |
+                    ConvertTo-Json -Depth 4 -Compress
+                $patchPath = Join-Path $resultsDir "$component-restore.json"
+                Set-Content -LiteralPath $patchPath -Value $patch -Encoding ascii
+                Invoke-Kubectl patch hpa $component --type=merge --patch-file $patchPath | Out-Host
+            }
         }
         catch {
             $problems += "HPA de ${component}: $_"
+        }
+
+        try {
+            Invoke-Kubectl scale "deployment/$component" `
+                "--replicas=$($originalReplicas[$component])" | Out-Host
+        }
+        catch {
+            $problems += "Escala de ${component}: $_"
         }
     }
 
@@ -179,7 +204,7 @@ function Restore-Cluster {
 function Get-ReadyPods {
 
     $slices = Invoke-Kubectl get endpointslice `
-        -l kubernetes.io/service-name=order-service `
+        -l kubernetes.io/service-name=order-service-http `
         -o json | ConvertFrom-Json
 
     $slices.items.endpoints |
@@ -194,61 +219,25 @@ function Get-ReadyPods {
 }
 
 
-# Aguarda o Gateway reconhecer todas as réplicas esperadas.
-function Wait-OrderDiscovery {
+# Aguarda endpoints Ready e uma resposta do Gateway.
+function Wait-OrderEndpoints {
     param([int]$Replicas)
 
-    $expected = @()
-
     for ($ii = 0; $ii -lt 60; $ii++) {
-
         $expected = @(Get-ReadyPods)
-
         if ($expected.Count -eq $Replicas) {
-            break
-        }
-
-        Start-Sleep -Seconds 1
-    }
-
-    if ($expected.Count -ne $Replicas) {
-        throw 'Quantidade incorreta de endpoints.'
-    }
-
-    $seen = @{}
-    $stable = 0
-
-    for ($ii = 0; $ii -lt 60; $ii++) {
-
-        try {
-            $pod = ([string](Invoke-RestMethod `
-                "$baseUrl/api/orders/instance" `
-                -TimeoutSec 3)).Trim()
-
-            if ($pod -in $expected) {
-                $seen[$pod] = $true
-                $stable++
-            } else {
-                $seen.Clear()
-                $stable = 0
+            try {
+                $pod = ([string](Invoke-RestMethod "$baseUrl/api/orders/instance" -TimeoutSec 3)).Trim()
+                if ($pod -in $expected) {
+                    return $expected
+                }
+            } catch {
+                # Aguarda propagação da rota e dos endpoints.
             }
         }
-        catch {
-            $seen.Clear()
-            $stable = 0
-        }
-
-        if (
-            $seen.Count -eq $Replicas -and
-            $stable -ge 2 * $Replicas
-        ) {
-            return $expected
-        }
-
         Start-Sleep -Seconds 1
     }
-
-    throw 'Gateway ainda nao reconheceu todos os destinos esperados.'
+    throw 'Endpoints ou rota HTTP indisponíveis.'
 }
 
 
@@ -350,21 +339,6 @@ function Stop-LoadTest {
             -Force -ErrorAction SilentlyContinue
 
         $Process.WaitForExit()
-    }
-}
-
-
-# Remove somente os arquivos auxiliares especificados.
-function Remove-ExperimentArtifacts {
-    param([string[]]$Names)
-
-    foreach ($name in $Names) {
-
-        $path = Join-Path $resultsDir $name
-
-        if (Test-Path -LiteralPath $path -PathType Leaf) {
-            Remove-Item -LiteralPath $path
-        }
     }
 }
 

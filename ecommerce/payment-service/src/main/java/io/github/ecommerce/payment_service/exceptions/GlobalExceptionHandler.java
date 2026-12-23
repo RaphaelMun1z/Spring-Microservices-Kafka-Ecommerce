@@ -2,6 +2,7 @@ package io.github.ecommerce.payment_service.exceptions;
 
 import io.github.ecommerce.payment_service.exceptions.models.*;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.*;
@@ -16,6 +17,11 @@ import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ExceptionResponse> handleAccessDenied(WebRequest request) {
+        return buildResponse(HttpStatus.FORBIDDEN, "Acesso negado.", request);
+    }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ExceptionResponse> handleBusinessException(
@@ -51,6 +57,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             ex.getMessage(),
             request
         );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ExceptionResponse> handleIntegrityConflict(
+        DataIntegrityViolationException ex, WebRequest request
+    ) {
+        return buildResponse(HttpStatus.CONFLICT, "Operação conflita com uma restrição de dados.", request);
     }
 
     @ExceptionHandler(ExternalServiceException.class)

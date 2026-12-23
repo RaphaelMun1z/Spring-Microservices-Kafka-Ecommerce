@@ -1,35 +1,12 @@
-# Versão da API utilizada para Services.
 apiVersion: v1
-
-# Tipo de recurso do Kubernetes.
 kind: Service
-
 metadata:
-  # Nome do Service, utilizado para sua identificação e descoberta.
-  name: payment-service
-
+  name: payment-service-http
 spec:
-  # Disponibiliza o serviço internamente no cluster.
   type: ClusterIP
-
-  # Define um Headless Service, sem IP virtual próprio.
-  # Permite a descoberta dos endereços individuais dos Pods.
-  clusterIP: None
-
-  # Identifica os Pods associados ao Service pelas labels.
   selector:
     app: payment-service
-
-  # Configuração das portas do Service.
   ports:
-    # Nome utilizado para identificar a porta do Service.
     - name: http
-
-      # Porta disponibilizada pelo Service.
       port: 8400
-
-      # Referência à porta nomeada "http" no container.
       targetPort: http
-
-      # Protocolo de transporte utilizado na comunicação.
-      protocol: TCP

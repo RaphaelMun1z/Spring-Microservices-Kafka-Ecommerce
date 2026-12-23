@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Preencha POSTGRES_PASSWORD no arquivo .env}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?Preencha ORDER_DB_PASSWORD no arquivo .env}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?Preencha INVENTORY_DB_PASSWORD no arquivo .env}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Preencha PAYMENT_DB_PASSWORD no arquivo .env}
+      CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Preencha CUSTOMER_DB_PASSWORD no arquivo .env}
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Preencha PRODUCT_DB_PASSWORD no arquivo .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init-databases.sh:/docker-entrypoint-initdb.d/10-databases.sh:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$POSTGRES_PASSWORD" psql -X -w -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" | grep -qx 1
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 512m
+
+  postgres-init:
+    image: postgres:17
+    environment:
+      PGHOST: postgres
+      PGCONNECT_TIMEOUT: "5"
+      POSTGRES_USER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Preencha POSTGRES_PASSWORD no arquivo .env}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?Preencha ORDER_DB_PASSWORD no arquivo .env}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?Preencha INVENTORY_DB_PASSWORD no arquivo .env}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Preencha PAYMENT_DB_PASSWORD no arquivo .env}
+      CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Preencha CUSTOMER_DB_PASSWORD no arquivo .env}
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Preencha PRODUCT_DB_PASSWORD no arquivo .env}
+    volumes:
+      - ./init-databases.sh:/bootstrap/init-databases.sh:ro
+    entrypoint: ["/bin/sh", "/bootstrap/init-databases.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  postgres-data:

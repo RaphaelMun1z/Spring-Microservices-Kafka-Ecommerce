@@ -1,0 +1,164 @@
+# VersÃ£o da API utilizada para Deployments.
+apiVersion: apps/v1
+
+# Tipo de recurso do Kubernetes.
+kind: Deployment
+
+metadata:
+  # Nome do Deployment.
+  name: customer-service
+
+spec:
+  # Quantidade inicial desejada de Pods.
+  replicas: 1
+
+  # EstratÃ©gia de atualizaÃ§Ã£o da aplicaÃ§Ã£o.
+  strategy:
+    # Substitui os Pods antigos gradualmente.
+    type: RollingUpdate
+    rollingUpdate:
+      # Permite um Pod adicional durante a atualizaÃ§Ã£o.
+      maxSurge: 1
+
+      # MantÃ©m a quantidade desejada de Pods disponÃ­veis durante a atualizaÃ§Ã£o.
+      maxUnavailable: 0
+
+  # Tempo que um Pod deve permanecer Ready para ser considerado disponÃ­vel.
+  minReadySeconds: 5
+
+  # Identifica os Pods associados ao Deployment pelas labels.
+  selector:
+    matchLabels:
+      app: customer-service
+
+  # Modelo de configuraÃ§Ã£o utilizado na criaÃ§Ã£o de cada Pod.
+  template:
+    metadata:
+      # Labels atribuÃ­das aos Pods criados.
+      labels:
+        app: customer-service
+
+    spec:
+      # Tempo de atÃ© 60 segundos para a aplicaÃ§Ã£o finalizar suas operaÃ§Ãµes
+      # antes que o Kubernetes force seu encerramento.
+      terminationGracePeriodSeconds: 60
+
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: customer-service
+
+      # Containers que serÃ£o executados dentro de cada Pod.
+      containers:
+        - name: customer-service
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+
+          # Imagem Docker utilizada pelo container.
+          image: customer-service:0.2
+
+          # Busca a imagem somente se ela nÃ£o existir no Node.
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            # Nome utilizado para referenciar a porta.
+            - name: http
+
+              # Porta utilizada pela aplicaÃ§Ã£o dentro do container.
+              containerPort: 8100
+
+          # VariÃ¡veis de ambiente do container.
+          env:
+            # Ativa o perfil Kubernetes do Spring Boot.
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: customer-db
+                  key: password
+
+            # Configura a memÃ³ria heap inicial (128 MiB) e mÃ¡xima (256 MiB).
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xms128m -Xmx256m"
+
+          # ConfiguraÃ§Ã£o de recursos computacionais por container.
+          resources:
+            # Recursos solicitados, considerados no agendamento do Pod.
+            requests:
+              cpu: "100m"     # 10% de um nÃºcleo de CPU.
+              memory: "256Mi" # 256 MiB de memÃ³ria.
+
+            # Limites individuais de consumo do container.
+            limits:
+              cpu: "500m"     # 50% de um nÃºcleo de CPU.
+              memory: "512Mi" # 512 MiB de memÃ³ria.
+
+          # Verifica se a aplicaÃ§Ã£o conseguiu inicializar.
+          # Enquanto nÃ£o obtiver sucesso, as outras probes nÃ£o executam.
+          startupProbe:
+            httpGet:
+              # Endpoint consultado pelo kubelet.
+              path: /actuator/health/liveness
+              port: http
+
+            # Intervalo de 10 segundos entre verificaÃ§Ãµes.
+            periodSeconds: 10
+
+            # Tempo mÃ¡ximo de espera pela resposta.
+            timeoutSeconds: 3
+
+            # Reinicia o container apÃ³s 30 falhas consecutivas.
+            failureThreshold: 30
+
+          # Verifica se a aplicaÃ§Ã£o estÃ¡ pronta para receber requisiÃ§Ãµes.
+          # Uma falha persistente retira o Pod dos destinos disponÃ­veis.
+          # NÃ£o reinicia o container.
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+
+            # Intervalo de 10 segundos entre verificaÃ§Ãµes.
+            periodSeconds: 10
+
+            # Tempo mÃ¡ximo de espera pela resposta.
+            timeoutSeconds: 3
+
+            # Marca o Pod como NotReady apÃ³s 3 falhas consecutivas.
+            failureThreshold: 3
+
+          # Verifica se a aplicaÃ§Ã£o continua funcionando corretamente.
+          # Reinicia o container caso apresente falhas consecutivas.
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+
+            # Intervalo de 15 segundos entre verificaÃ§Ãµes.
+            periodSeconds: 15
+
+            # Tempo mÃ¡ximo de espera pela resposta.
+            timeoutSeconds: 3
+
+            # Reinicia o container apÃ³s 3 falhas consecutivas.
+            failureThreshold: 3

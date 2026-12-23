@@ -1,4 +1,8 @@
 services:
+  product:
+    url: http://product-service:8150
+  customer:
+    url: http://customer-service:8100
   order:
     url: http://order-service:8300
 

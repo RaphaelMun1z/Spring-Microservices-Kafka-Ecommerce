@@ -2,7 +2,7 @@ spring:
   application:
     name: api-gateway
   profiles:
-    default: dev
+    default: dev,local
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
@@ -19,6 +19,18 @@ spring:
               predicates:
                 - Path=/api/orders/**
 
+            - id: product-service
+              uri: ${services.product.url}
+              predicates:
+                - Path=/api/products/**,/api/categories/**
+
+            - id: product-service-docs
+              uri: ${services.product.url}
+              predicates:
+                - Path=/docs/products
+              filters:
+                - SetPath=/v3/api-docs
+
             - id: inventory-service
               uri: ${services.inventory.url}
               predicates:
@@ -28,6 +40,18 @@ spring:
               uri: ${services.payment.url}
               predicates:
                 - Path=/api/payments/**
+
+            - id: customer-service
+              uri: ${services.customer.url}
+              predicates:
+                - Path=/api/customers/**
+
+            - id: customer-service-docs
+              uri: ${services.customer.url}
+              predicates:
+                - Path=/docs/customers
+              filters:
+                - SetPath=/v3/api-docs
 
             - id: order-service-docs
               uri: ${services.order.url}
@@ -69,6 +93,9 @@ springdoc:
       - name: API Gateway
         url: /v3/api-docs
 
+      - name: Product Service
+        url: /docs/products
+
       - name: Order Service
         url: /docs/orders
 
@@ -78,11 +105,41 @@ springdoc:
       - name: Payment Service
         url: /docs/payments
 
+      - name: Customer Service
+        url: /docs/customers
+
     urls-primary-name: Order Service
     operations-sorter: alpha
     tags-sorter: alpha
 
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:logstash}
+
 management:
+  tracing:
+    propagation:
+      type: W3C
+    baggage:
+      enabled: false
+    sampling:
+      probability: ${TRACE_SAMPLE_RATE:0.1}
+    export:
+      enabled: ${TRACING_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_TRACE_ENDPOINT:http://localhost:4318/v1/traces}
+  logging:
+    export:
+      otlp:
+        enabled: false
   endpoints:
     web:
       exposure:

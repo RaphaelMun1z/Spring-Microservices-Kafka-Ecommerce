@@ -7,6 +7,7 @@ public record OrderItemResDTO(
     String productId,
     Integer quantity,
     BigDecimal unitPrice,
-    BigDecimal subtotal
+    BigDecimal subtotal,
+    String productName
 ) {
 }

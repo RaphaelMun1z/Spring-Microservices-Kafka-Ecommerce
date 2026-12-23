@@ -2,6 +2,7 @@ package io.github.ecommerce.inventory_service.exceptions;
 
 import io.github.ecommerce.inventory_service.exceptions.models.*;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.*;
@@ -51,6 +52,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             ex.getMessage(),
             request
         );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ExceptionResponse> handleIntegrityConflict(
+        DataIntegrityViolationException ex, WebRequest request
+    ) {
+        return buildResponse(HttpStatus.CONFLICT, "Operação conflita com uma restrição de dados.", request);
     }
 
     @ExceptionHandler(ExternalServiceException.class)

@@ -1,25 +1,49 @@
 package io.github.ecommerce.inventory_service.entities;
 
-public class Inventory {
-    private final Product product;
-    private final Integer availableQuantity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import io.github.ecommerce.inventory_service.exceptions.models.BusinessException;
 
-    public Inventory(Product product, Integer availableQuantity) {
-        this.product = product;
+@Entity
+@Table(name = "inventory")
+public class Inventory {
+    @Id
+    @Column(length = 100)
+    private String productId;
+
+    @Column(nullable = false)
+    private int availableQuantity;
+
+    protected Inventory() {}
+
+    public Inventory(String productId, int availableQuantity) {
+        if (productId == null || productId.isBlank() || productId.length() > 100 || availableQuantity < 0) {
+            throw new BusinessException("Estoque inicial inválido.");
+        }
+        this.productId = productId;
         this.availableQuantity = availableQuantity;
     }
 
-    public Product getProduct() {
-        return product;
+    public String getProductId() { return productId; }
+    public int getAvailableQuantity() { return availableQuantity; }
+
+    public void reserve(int quantity) {
+        if (quantity <= 0 || quantity > availableQuantity) {
+            throw new BusinessException("Quantidade solicitada indisponível em estoque.");
+        }
+        availableQuantity -= quantity;
     }
 
-    public Integer getAvailableQuantity() {
-        return availableQuantity;
-    }
-
-    public boolean hasAvailableQuantity(Integer quantity) {
-        return quantity != null
-            && quantity > 0
-            && availableQuantity >= quantity;
+    public void release(int quantity) {
+        if (quantity <= 0) {
+            throw new BusinessException("Quantidade inválida.");
+        }
+        try {
+            availableQuantity = Math.addExact(availableQuantity, quantity);
+        } catch (ArithmeticException e) {
+            throw new BusinessException("Quantidade total excede o limite de estoque.");
+        }
     }
 }

@@ -1,0 +1,62 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-init-v3
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app: postgres-init
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres-init
+          image: postgres:17
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: PGHOST
+              value: postgres
+            - name: PGCONNECT_TIMEOUT
+              value: "5"
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-bootstrap
+                  key: POSTGRES_PASSWORD
+          envFrom:
+            - secretRef:
+                name: postgres-bootstrap
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              until psql -X -w -U postgres -d postgres -Atqc 'SELECT 1' | grep -qx 1; do sleep 5; done
+              exec /bin/sh /bootstrap/10-databases.sh
+          volumeMounts:
+            - name: bootstrap
+              mountPath: /bootstrap
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: postgres-bootstrap-script

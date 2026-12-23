@@ -25,10 +25,19 @@ spec:
 
       securityContext:
         fsGroup: 65534
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
 
       containers:
         - name: prometheus
           image: prom/prometheus:v3.15.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           imagePullPolicy: IfNotPresent
 
           args:
@@ -83,6 +92,10 @@ spec:
             - name: prometheus-data
               mountPath: /prometheus
 
+            - name: prometheus-alerts
+              mountPath: /etc/prometheus-rules
+              readOnly: true
+
       volumes:
         - name: prometheus-config
           configMap:
@@ -91,3 +104,7 @@ spec:
         - name: prometheus-data
           persistentVolumeClaim:
             claimName: prometheus-data
+
+        - name: prometheus-alerts
+          configMap:
+            name: prometheus-alerts

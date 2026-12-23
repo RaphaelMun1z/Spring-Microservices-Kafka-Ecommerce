@@ -1,3 +1,10 @@
 spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/order_db}
   kafka:
     bootstrap-servers: kafka-broker:29092
+services:
+  product:
+    url: ${PRODUCT_SERVICE_URL:http://product-service:8150}
+  customer:
+    url: ${CUSTOMER_SERVICE_URL:http://customer-service:8100}

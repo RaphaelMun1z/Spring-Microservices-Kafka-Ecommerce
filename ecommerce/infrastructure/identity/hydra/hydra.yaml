@@ -1,0 +1,24 @@
+urls:
+  self:
+    issuer: http://127.0.0.1:4444/
+  login: http://127.0.0.1:4433/self-service/login/browser
+  consent: http://127.0.0.1:4200/auth/consent
+  logout: http://127.0.0.1:4200/auth/logout
+  post_logout_redirect: http://127.0.0.1:4200/
+  identity_provider:
+    url: http://kratos:4434/
+    publicUrl: http://127.0.0.1:4433/
+strategies:
+  access_token: jwt
+  scope: exact
+  jwt:
+    scope_claim: list
+oauth2:
+  pkce:
+    enforced: true
+ttl:
+  access_token: 5m
+  refresh_token: 24h
+log:
+  level: info
+  leak_sensitive_values: false

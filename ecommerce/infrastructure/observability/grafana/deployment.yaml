@@ -25,10 +25,19 @@ spec:
 
       securityContext:
         fsGroup: 472
+        runAsNonRoot: true
+        runAsUser: 472
+        seccompProfile:
+          type: RuntimeDefault
 
       containers:
         - name: grafana
           image: grafana/grafana:13.2.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -88,6 +97,10 @@ spec:
             failureThreshold: 3
 
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: grafana-logs
+              mountPath: /var/log/grafana
             - name: grafana-data
               mountPath: /var/lib/grafana
 
@@ -95,7 +108,19 @@ spec:
               mountPath: /etc/grafana/provisioning/datasources
               readOnly: true
 
+            - name: grafana-dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+
+            - name: grafana-dashboards
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+
       volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: grafana-logs
+          emptyDir: {}
         - name: grafana-data
           persistentVolumeClaim:
             claimName: grafana-data
@@ -103,3 +128,11 @@ spec:
         - name: grafana-datasources
           configMap:
             name: grafana-datasources
+
+        - name: grafana-dashboard-provider
+          configMap:
+            name: grafana-dashboard-provider
+
+        - name: grafana-dashboards
+          configMap:
+            name: grafana-dashboards

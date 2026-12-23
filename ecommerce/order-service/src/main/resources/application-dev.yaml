@@ -1,3 +1,12 @@
 spring:
   kafka:
     bootstrap-servers: localhost:9092
+
+server:
+  address: 127.0.0.1
+
+services:
+  product:
+    url: ${PRODUCT_SERVICE_URL:http://localhost:8150}
+  customer:
+    url: ${CUSTOMER_SERVICE_URL:http://localhost:8100}

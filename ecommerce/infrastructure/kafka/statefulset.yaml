@@ -19,13 +19,51 @@ spec:
         app: kafka-broker
 
     spec:
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: kafka-config-copy
+          image: apache/kafka:4.1.1
+          command: ["/bin/sh", "-ec", "cp -R /opt/kafka/config/. /work/config/"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /work/config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+      volumes:
+        - name: config
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 
       containers:
         - name: kafka-broker
 
           image: apache/kafka:4.1.1
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -88,6 +126,12 @@ spec:
               value: "-Xms256m -Xmx512m"
 
           volumeMounts:
+            - name: config
+              mountPath: /opt/kafka/config
+            - name: logs
+              mountPath: /opt/kafka/logs
+            - name: tmp
+              mountPath: /tmp
             - name: kafka-data
               mountPath: /var/lib/kafka/data
 

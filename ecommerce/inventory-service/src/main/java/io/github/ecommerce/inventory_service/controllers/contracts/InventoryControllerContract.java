@@ -43,7 +43,7 @@ public interface InventoryControllerContract {
 
     @Operation(
         summary = "Reservar estoque",
-        description = "Simula a reserva dos produtos de um pedido."
+        description = "Registra uma reserva integral e reduz o saldo disponível."
     )
     @ApiResponses({
         @ApiResponse(

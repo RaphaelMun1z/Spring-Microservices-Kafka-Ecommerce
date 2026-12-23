@@ -4,14 +4,25 @@ import io.github.ecommerce.order_service.enums.PaymentMethodEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
+import java.util.UUID;
 
 public record CreateOrderReqDTO(
     @NotEmpty(message = "O pedido deve possuir pelo menos um item.")
+    @Size(max = 100)
     List<@NotNull @Valid OrderItemReqDTO> items,
 
     @NotNull(message = "O método de pagamento é obrigatório.")
-    PaymentMethodEnum paymentMethod
+    PaymentMethodEnum paymentMethod,
+
+    @Size(min = 1, max = 100)
+    String customerId,
+    UUID shippingAddressId,
+    UUID billingAddressId
 ) {
+    public CreateOrderReqDTO(List<OrderItemReqDTO> items, PaymentMethodEnum paymentMethod, String customerId) {
+        this(items, paymentMethod, customerId, null, null);
+    }
 }

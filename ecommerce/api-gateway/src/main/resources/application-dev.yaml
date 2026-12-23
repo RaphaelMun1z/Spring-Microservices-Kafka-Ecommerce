@@ -1,4 +1,8 @@
 services:
+  product:
+    url: http://localhost:8150
+  customer:
+    url: http://localhost:8100
   order:
     url: http://localhost:8300
 
@@ -7,3 +11,6 @@ services:
 
   payment:
     url: http://localhost:8400
+
+server:
+  address: 127.0.0.1

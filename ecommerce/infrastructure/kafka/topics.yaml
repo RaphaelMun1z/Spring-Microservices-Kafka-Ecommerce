@@ -2,7 +2,7 @@ apiVersion: batch/v1
 kind: Job
 
 metadata:
-  name: kafka-init
+  name: kafka-init-saga-v1
 
 spec:
   backoffLimit: 3
@@ -15,12 +15,29 @@ spec:
         app: kafka-init
 
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: Never
+      volumes:
+        - name: tmp
+          emptyDir: {}
 
       containers:
         - name: kafka-init
 
           image: apache/kafka:4.1.1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           imagePullPolicy: IfNotPresent
 
           command:
@@ -42,7 +59,7 @@ spec:
 
               echo "Kafka Broker disponível."
 
-              for topic in order.created inventory.reserved payment.completed
+              for topic in order.created inventory.reserved payment.completed ecommerce.inventory.commands.v1 ecommerce.payment.commands.v1 ecommerce.order.events.v1 ecommerce.inventory.commands.v1.DLT ecommerce.payment.commands.v1.DLT ecommerce.order.events.v1.DLT
               do
                 echo "Criando tópico: $topic"
 

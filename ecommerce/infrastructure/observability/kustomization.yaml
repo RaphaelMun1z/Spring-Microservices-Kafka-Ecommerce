@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+resources:
+  - prometheus/configmap.yaml
+  - prometheus/deployment.yaml
+  - prometheus/pvc.yaml
+  - prometheus/rbac.yaml
+  - prometheus/service.yaml
+  - prometheus/serviceaccount.yaml
+  - grafana/configmap.yaml
+  - grafana/deployment.yaml
+  - grafana/pvc.yaml
+  - grafana/service.yaml
+  - tempo-k8s.yaml
+configMapGenerator:
+  - name: prometheus-alerts
+    files:
+      - alerts.yaml=prometheus/alerts.yaml
+  - name: grafana-dashboard-provider
+    files:
+      - ecommerce.yaml=grafana/dashboards.yaml
+  - name: grafana-dashboards
+    files:
+      - ecommerce.json=grafana/ecommerce-dashboard.json
+  - name: tempo-config
+    files:
+      - tempo.yaml

@@ -48,7 +48,7 @@ public interface OrderControllerContract {
     @ApiResponses({
         @ApiResponse(
             responseCode = "201",
-            description = "Pedido criado e evento publicado com sucesso.",
+            description = "Pedido persistido. creationPublishedAt indica confirmação de publicação no Kafka.",
             content = @Content(
                 mediaType = "application/json",
                 schema = @Schema(implementation = OrderResDTO.class)
@@ -77,15 +77,7 @@ public interface OrderControllerContract {
                 mediaType = "application/json",
                 schema = @Schema(implementation = ExceptionResponse.class)
             )
-        ),
-        @ApiResponse(
-            responseCode = "503",
-            description = "Não foi possível publicar o evento no Kafka.",
-            content = @Content(
-                mediaType = "application/json",
-                schema = @Schema(implementation = ExceptionResponse.class)
-            )
         )
     })
-    ResponseEntity<OrderResDTO> createOrder(CreateOrderReqDTO request);
+    ResponseEntity<OrderResDTO> createOrder(CreateOrderReqDTO request, String idempotencyKey);
 }

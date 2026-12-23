@@ -1,0 +1,90 @@
+# Java e Maven
+target/
+*.class
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+*.jar.original
+*.war
+*.war.original
+*.ear
+*.lastUpdated
+**/.mvn/timing.properties
+dependency-reduced-pom.xml
+
+# Relatórios de cobertura
+coverage/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# VS Code
+.vscode/
+
+# Eclipse
+.settings/
+.project
+.classpath
+
+# Variáveis de ambiente
+.env
+.env.*
+.envrc
+!.env.example
+!.env.*.example
+
+# Credenciais e certificados privados
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+.credentials
+credentials.local.*
+secrets.local.*
+kubeconfig
+kubeconfig.local*
+settings.local.xml
+
+# Testes e relatórios gerados
+*.log
+*.log.*
+tests/results/
+ecommerce/tests/results/
+test-results/
+playwright-report/
+surefire-reports/
+failsafe-reports/
+
+# Codex — configurações locais
+.codex/config.toml
+.codex
+AGENTS.MD
+
+# Arquivos temporários
+*.tmp
+*.bak
+*.swp
+*.orig
+hs_err_pid*.log
+replay_pid*.log
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
+/docs
+AGENTS.md

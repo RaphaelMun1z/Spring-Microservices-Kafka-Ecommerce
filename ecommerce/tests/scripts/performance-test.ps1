@@ -4,8 +4,8 @@
     réplicas do Order Service.
 
 .DESCRIPTION
-    Configura uma única instância do Gateway e desativa
-    temporariamente os HPAs envolvidos.
+    Configura uma única instância do Gateway e fixa temporariamente
+    os limites dos HPAs envolvidos, quando existentes.
 
     Para cada quantidade de réplicas:
         - Realiza um aquecimento de 15 segundos.
@@ -15,7 +15,7 @@
         - Coleta uma amostra de CPU e memória.
 
     Restaura o cluster, apresenta os resultados em tabelas
-    e remove os arquivos auxiliares após o sucesso do teste.
+    e preserva os arquivos auxiliares como evidência.
 
     A carga fixa não mede a capacidade máxima do sistema.
 #>
@@ -47,7 +47,7 @@ try {
             -Component 'order-service' `
             -Replicas $replicas
 
-        Wait-OrderDiscovery -Replicas $replicas |
+        Wait-OrderEndpoints -Replicas $replicas |
             Out-Host
 
         Invoke-Warmup
@@ -133,7 +133,7 @@ $results = foreach ($replicas in $replicaCounts) {
     )
 
     if ($distribution.Count -ne $replicas) {
-        throw "Distribuicao inesperada com $replicas replicas."
+        Write-Warning "A amostra observou $($distribution.Count) de $replicas replicas; conexoes HTTP podem ser reutilizadas."
     }
 
     $total = (
@@ -317,47 +317,5 @@ $resourceSummary |
         -NoTypeInformation -Encoding utf8
 
 
-# ============================================================
-# LIMPEZA DOS ARQUIVOS AUXILIARES
-# ============================================================
-
-# Remove os arquivos temporários somente após a restauração
-# do cluster e a consolidação bem-sucedida dos resultados.
-
-if ($resourcesComplete) {
-
-    $temporary = @(
-        'api-gateway.json',
-        'order-service.json'
-    )
-
-    foreach ($replicas in $replicaCounts) {
-
-        $temporary += @(
-            "cpu$replicas.txt",
-            "load$replicas.json",
-            "log$replicas.txt",
-            "err$replicas.txt"
-        )
-    }
-
-    $temporary += @(
-        Get-ChildItem -LiteralPath $resultsDir `
-            -Filter 'warmup-*.txt' -File |
-            Select-Object -ExpandProperty Name
-    )
-
-    Remove-ExperimentArtifacts -Names $temporary
-
-    Write-Host '[OK] Arquivos auxiliares removidos.' `
-        -ForegroundColor Green
-
-} else {
-
-    Write-Warning 'Amostras de recursos incompletas; arquivos auxiliares preservados.'
-}
-
-Write-Host '[OK] Experimento concluido.' `
-    -ForegroundColor Green
-
+Write-Host 'Resultados e métricas brutas preservados.' -ForegroundColor Green
 Write-Host "Resultados: $resultsDir"

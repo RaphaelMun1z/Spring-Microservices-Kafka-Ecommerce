@@ -1,0 +1,76 @@
+package io.github.ecommerce.payment_service.config;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTypeValidator;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.HttpMethod;
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+    @Bean
+    @Profile("local")
+    SecurityFilterChain localSecurity(HttpSecurity http) throws Exception {
+        return http.csrf(AbstractHttpConfigurer::disable)
+            .authorizeHttpRequests(auth -> auth.anyRequest().permitAll()).build();
+    }
+
+    @Bean
+    @Profile("!local")
+    JwtDecoder jwtDecoder(
+        @Value("${OIDC_ISSUER_URI}") String issuer,
+        @Value("${OIDC_JWKS_URI}") String jwks,
+        @Value("${OIDC_AUDIENCE}") String audience) {
+
+        if (issuer.isBlank() || jwks.isBlank() || audience.isBlank()) {
+            throw new IllegalArgumentException("OIDC issuer, JWKS e audience obrigatórios.");
+        }
+        var decoder = NimbusJwtDecoder.withJwkSetUri(jwks).validateType(false).build();
+        decoder.setJwtValidator(tokenValidator(issuer, audience));
+        return decoder;
+    }
+
+    static OAuth2TokenValidator<Jwt> tokenValidator(String issuer, String audience) {
+        var typeValidator = new JwtTypeValidator("JWT", "at+jwt");
+        typeValidator.setAllowEmpty(true);
+        return JwtValidators.createDefaultWithValidators(new JwtIssuerValidator(issuer), typeValidator,
+            jwt -> jwt.getExpiresAt() != null && jwt.getSubject() != null && !jwt.getSubject().isBlank() &&
+                jwt.getClaimAsString("client_id") != null &&
+                jwt.getAudience() != null && jwt.getAudience().contains(audience)
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token")));
+    }
+
+    @Bean
+    @Profile("!local")
+    SecurityFilterChain security(HttpSecurity http, JwtDecoder decoder) throws Exception {
+        return http.csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                .requestMatchers("/api/payments/instance", "/actuator/**", "/v3/api-docs/**")
+                    .hasAuthority("SCOPE_ops.read")
+                .requestMatchers(HttpMethod.POST, "/api/payments/webhooks/mercado-pago").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/payments/orders/*/checkout").hasAuthority("SCOPE_orders.write")
+                .requestMatchers(HttpMethod.GET, "/api/payments/orders/*/checkout").hasAuthority("SCOPE_orders.read")
+                .requestMatchers("/api/payments/**").hasAuthority("SCOPE_payment.manage")
+                .anyRequest().denyAll())
+            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(decoder)))
+            .build();
+    }
+}

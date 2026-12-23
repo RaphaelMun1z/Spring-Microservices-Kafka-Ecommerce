@@ -44,4 +44,14 @@ public class PaymentController implements PaymentControllerContract {
             .status(HttpStatus.CREATED)
             .body(response);
     }
+
+    @GetMapping("/orders/{orderId}")
+    public PaymentResDTO getPaymentByOrder(@PathVariable String orderId) {
+        return paymentService.findByOrderId(orderId);
+    }
+
+    @PostMapping("/orders/{orderId}/cancel")
+    public PaymentResDTO cancelPending(@PathVariable String orderId) {
+        return paymentService.cancel(orderId);
+    }
 }

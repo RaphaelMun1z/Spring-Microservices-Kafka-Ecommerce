@@ -2,6 +2,7 @@ package io.github.ecommerce.order_service.exceptions;
 
 import io.github.ecommerce.order_service.exceptions.models.*;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.*;
@@ -53,6 +54,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         );
     }
 
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ExceptionResponse> handleIntegrityConflict(
+        DataIntegrityViolationException ex, WebRequest request
+    ) {
+        return buildResponse(HttpStatus.CONFLICT, "Operação conflita com uma restrição de dados.", request);
+    }
+
     @ExceptionHandler(ExternalServiceException.class)
     public ResponseEntity<ExceptionResponse> handleExternalServiceException(
         ExternalServiceException ex,
@@ -65,6 +73,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             "Serviço externo temporariamente indisponível.",
             request
         );
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ExceptionResponse> handleAccessDenied(
+        org.springframework.security.access.AccessDeniedException ex, WebRequest request
+    ) {
+        return buildResponse(HttpStatus.FORBIDDEN, "Acesso negado.", request);
     }
 
     @ExceptionHandler(BadCredentialsException.class)

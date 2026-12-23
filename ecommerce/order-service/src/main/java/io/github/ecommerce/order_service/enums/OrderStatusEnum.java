@@ -3,6 +3,14 @@ package io.github.ecommerce.order_service.enums;
 public enum OrderStatusEnum {
     CREATED,
     INVENTORY_RESERVED,
+    AWAITING_PAYMENT,
+    PAYMENT_APPROVED,
     COMPLETED,
-    CANCELLED
+    CANCELLATION_REQUESTED,
+    CANCELLATION_BLOCKED,
+    CANCELLED,
+    FAILED,
+    REFUND_REQUESTED,
+    REFUND_PENDING_INVENTORY,
+    REFUNDED
 }

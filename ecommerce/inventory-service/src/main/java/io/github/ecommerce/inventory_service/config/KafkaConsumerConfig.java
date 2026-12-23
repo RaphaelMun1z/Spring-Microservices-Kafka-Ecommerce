@@ -1,59 +1,43 @@
 package io.github.ecommerce.inventory_service.config;
 
-import io.github.ecommerce.inventory_service.messaging.events.OrderCreatedEvent;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
+import org.apache.kafka.common.TopicPartition;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
-import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.MicrometerConsumerListener;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.kafka.listener.ContainerProperties;
-import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
-import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.util.backoff.FixedBackOff;
 
+/** Consumidores v1 recebem JSON como texto, inclusive mensagens inválidas destinadas à DLT. */
 @Configuration
+@EnableScheduling
 public class KafkaConsumerConfig {
-    private final KafkaProperties kafkaProperties;
-
-    public KafkaConsumerConfig(KafkaProperties kafkaProperties) {
-        this.kafkaProperties = kafkaProperties;
-    }
-
     @Bean
-    public ConsumerFactory<String, OrderCreatedEvent>
-    orderCreatedConsumerFactory() {
-        return new DefaultKafkaConsumerFactory<>(
-            kafkaProperties.buildConsumerProperties(),
-            () -> new ErrorHandlingDeserializer<>(
-                new StringDeserializer()
-            ),
-            () -> new ErrorHandlingDeserializer<>(
-                new JacksonJsonDeserializer<>(
-                    OrderCreatedEvent.class,
-                    false
-                )
-            )
-        );
-    }
-
-    @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, OrderCreatedEvent>
-    orderCreatedListenerFactory() {
-
-        var factory =
-            new ConcurrentKafkaListenerContainerFactory<String, OrderCreatedEvent>();
-
-        factory.setConsumerFactory(orderCreatedConsumerFactory());
-
-        factory.setConcurrency(
-            kafkaProperties.getListener().getConcurrency()
-        );
-
-        factory.getContainerProperties().setAckMode(
-            ContainerProperties.AckMode.RECORD
-        );
-
+    public ConcurrentKafkaListenerContainerFactory<String, String> sagaListenerFactory(
+        KafkaProperties properties, KafkaTemplate<String, Object> kafka, MeterRegistry registry
+    ) {
+        var factory = new ConcurrentKafkaListenerContainerFactory<String, String>();
+        var consumers = new DefaultKafkaConsumerFactory<String, String>(properties.buildConsumerProperties());
+        consumers.addListener(new MicrometerConsumerListener<>(registry));
+        factory.setConsumerFactory(consumers);
+        factory.setAutoStartup(properties.getListener().isAutoStartup());
+        factory.setConcurrency(properties.getListener().getConcurrency());
+        kafka.setObservationEnabled(true);
+        factory.getContainerProperties().setObservationEnabled(true);
+        factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
+        var recoverer = new DeadLetterPublishingRecoverer(kafka,
+            (record, exception) -> new TopicPartition(record.topic() + ".DLT", record.partition()));
+        recoverer.setFailIfSendResultIsError(true);
+        var handler = new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 2L));
+        handler.addNotRetryableExceptions(IllegalArgumentException.class);
+        factory.setCommonErrorHandler(handler);
         return factory;
     }
 }

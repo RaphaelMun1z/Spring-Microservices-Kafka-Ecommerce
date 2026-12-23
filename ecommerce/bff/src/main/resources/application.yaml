@@ -1,0 +1,69 @@
+spring:
+  application:
+    name: bff
+server:
+  port: 8500
+  address: ${BFF_BIND_ADDRESS:127.0.0.1}
+  servlet:
+    session:
+      timeout: ${BFF_SESSION_TIMEOUT:30m}
+      cookie:
+        name: ECOMMERCE_BFF_SESSION
+        http-only: true
+        secure: ${BFF_COOKIE_SECURE:true}
+        same-site: lax
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:logstash}
+
+management:
+  tracing:
+    propagation:
+      type: W3C
+    baggage:
+      enabled: false
+    sampling:
+      probability: ${TRACE_SAMPLE_RATE:0.1}
+    export:
+      enabled: ${TRACING_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_TRACE_ENDPOINT:http://localhost:4318/v1/traces}
+  logging:
+    export:
+      otlp:
+        enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+bff:
+  public-url: ${BFF_PUBLIC_URL:http://127.0.0.1:8500}
+  external-ui-origin: ${EXTERNAL_UI_ORIGIN:http://127.0.0.1:4200}
+  issuer: ${OIDC_ISSUER_URI:http://127.0.0.1:4444/}
+  hydra-public-url: ${HYDRA_PUBLIC_URL:http://127.0.0.1:4444}
+  hydra-admin-url: ${HYDRA_ADMIN_URL:http://127.0.0.1:4445}
+  kratos-public-url: ${KRATOS_PUBLIC_URL:http://127.0.0.1:4433}
+  kratos-admin-url: ${KRATOS_ADMIN_URL:http://127.0.0.1:4434}
+  gateway-url: ${GATEWAY_URL:http://127.0.0.1:8765}
+  audience: ${OIDC_AUDIENCE:https://ecommerce.example.invalid/api}
+  client-id: ${BFF_CLIENT_ID:ecommerce-bff}
+  client-secret: ${BFF_CLIENT_SECRET}
+  additional-customer-client-ids: ${CUSTOMER_OIDC_ADDITIONAL_CLIENT_IDS:}

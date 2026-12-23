@@ -1,0 +1,59 @@
+rule_files:
+  - alerts.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="spring",instance="product-service:8150"}'
+        values: '0+0x8'
+      - series: 'ecommerce_saga_outbox_oldest_seconds{application="order-service"}'
+        values: '61+0x8'
+      - series: 'http_server_requests_seconds_count{application="api-gateway",status="500"}'
+        values: '0+30x8'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: EcommerceServiceUnavailable
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EcommerceServiceUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: spring
+              instance: product-service:8150
+              severity: warning
+            exp_annotations:
+              summary: "Coleta indisponível em product-service:8150"
+      - eval_time: 3m
+        alertname: EcommerceOutboxDelayed
+        exp_alerts:
+          - exp_labels:
+              application: order-service
+              severity: warning
+            exp_annotations:
+              summary: "Outbox pendente há mais de 60 segundos"
+      - eval_time: 7m
+        alertname: EcommerceHttpErrors
+        exp_alerts:
+          - exp_labels:
+              application: api-gateway
+              severity: warning
+            exp_annotations:
+              summary: "Erros HTTP 5xx persistentes"
+  - interval: 1m
+    input_series:
+      - series: 'up{job="spring",instance="product-service:8150"}'
+        values: '1+0x8'
+      - series: 'ecommerce_saga_outbox_oldest_seconds{application="order-service"}'
+        values: '0+0x8'
+      - series: 'http_server_requests_seconds_count{application="api-gateway",status="500"}'
+        values: '0+0x8'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: EcommerceServiceUnavailable
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: EcommerceOutboxDelayed
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: EcommerceHttpErrors
+        exp_alerts: []

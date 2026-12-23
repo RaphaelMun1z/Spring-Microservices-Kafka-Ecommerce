@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 30s
+rule_files:
+  - /etc/prometheus/alerts.yaml
+scrape_configs:
+  - job_name: spring
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: [api-gateway:8765, order-service:8300, inventory-service:8200, payment-service:8400, product-service:8150]

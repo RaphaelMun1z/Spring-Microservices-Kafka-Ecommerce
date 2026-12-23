@@ -1,81 +1,22 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="674" viewBox="0 0 960 674" role="img" aria-label="Arquitetura lógica com Gateway, microsserviços, descoberta Kubernetes e Kafka">
-<title>Arquitetura distribuída — Ecommerce</title>
-<desc>Cliente HTTP, Service LoadBalancer, Gateway com descoberta Kubernetes e Round Robin, microsserviços Spring Boot e Kafka. Os limites indicam as réplicas configuradas nos HPAs.</desc>
-<style>text{font-family:Arial,Helvetica,sans-serif;fill:#25231f;font-size:16px}.small{font-size:13px;fill:#6a655e}.tiny{font-size:12px;fill:#6a655e}.label{font-weight:600}.node{fill:#faf9f6;stroke:#99938a}.blue{fill:#e5edf0;stroke:#416477}.green{fill:#e8eee5;stroke:#426c53}.orange{fill:#f3e3d5;stroke:#a45c32}.purple{fill:#ece7ef;stroke:#776485}.boundary{fill:none;stroke:#aaa398;stroke-dasharray:6 5}.edge{fill:none;stroke:#888178;stroke-width:1.6}</style>
-<defs>
-<marker id="arch-blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-<path d="M0 0L8 4L0 8Z" fill="#416477"/>
-</marker>
-<marker id="arch-green" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-<path d="M0 0L8 4L0 8Z" fill="#426c53"/>
-</marker>
-<marker id="arch-orange" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-<path d="M0 0L8 4L0 8Z" fill="#a45c32"/>
-</marker>
-<marker id="arch-muted" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-<path d="M0 0L8 4L0 8Z" fill="#6a655e"/>
-</marker>
-</defs>
-<rect width="960" height="674" fill="#fbfaf8"/>
-<rect x="345" y="12" width="270" height="44" rx="4" class="node"/>
-<text x="480.0" y="39.0" text-anchor="middle" class="label" >Cliente HTTP</text>
-<rect x="10" y="72" width="940" height="555" rx="4" class="boundary"/>
-<text x="28" y="94" text-anchor="start" class="small" >Cluster Kubernetes · 2 Nodes</text>
-<path d="M480 56 V111" fill="none" stroke="#416477" stroke-width="1.8" marker-end="url(#arch-blue)"/>
-<rect x="330" y="111" width="300" height="58" rx="4" class="blue"/>
-<text x="480.0" y="135.0" text-anchor="middle" class="label" >Service LoadBalancer</text>
-<text x="480.0" y="155.0" text-anchor="middle" class="small" >TCP · :8765</text>
-<path d="M480 169 V195" fill="none" stroke="#416477" stroke-width="1.8" marker-end="url(#arch-blue)"/>
-<rect x="260" y="195" width="440" height="108" rx="4" class="green"/>
-<text x="480" y="218" text-anchor="middle" class="label" >API Gateway · 1–2 Pods</text>
-<rect x="274" y="230" width="412" height="26" rx="4" class="blue"/>
-<text x="480.0" y="248.0" text-anchor="middle" class="label" >Spring Cloud Kubernetes · descoberta</text>
-<rect x="274" y="264" width="412" height="26" rx="4" class="orange"/>
-<text x="480.0" y="282.0" text-anchor="middle" class="label" >Spring Cloud LoadBalancer · Round Robin</text>
-<rect x="738" y="195" width="196" height="108" rx="4" class="blue"/>
-<text x="836.0" y="234.0" text-anchor="middle" class="label" >API do Kubernetes</text>
-<text x="836.0" y="254.0" text-anchor="middle" class="small" >Services / Endpoints</text>
-<text x="836.0" y="274.0" text-anchor="middle" class="small" >RBAC · Pods (get)</text>
-<path d="M700 244 H738" fill="none" stroke="#416477" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arch-blue)"/>
-<path d="M480 303 V335 H165 V358" fill="none" stroke="#426c53" stroke-width="1.8" marker-end="url(#arch-green)"/>
-<path d="M480 335 V358" fill="none" stroke="#426c53" stroke-width="1.8" marker-end="url(#arch-green)"/>
-<path d="M480 335 H795 V358" fill="none" stroke="#426c53" stroke-width="1.8" marker-end="url(#arch-green)"/>
-<text x="497" y="325" text-anchor="start" class="small" >HTTP direto aos Pods</text>
-<rect x="20" y="358" width="290" height="126" rx="4" class="boundary"/>
-<text x="165" y="378" text-anchor="middle" class="label" >Inventory Service</text>
-<rect x="32" y="385" width="266" height="48" rx="4" class="green"/>
-<text x="165.0" y="404.0" text-anchor="middle" class="label" >1–2 Pods · Spring Boot</text>
-<text x="165.0" y="424.0" text-anchor="middle" class="small" >Porta 8200</text>
-<rect x="32" y="445" width="266" height="27" rx="4" class="blue"/>
-<text x="165.0" y="463.5" text-anchor="middle" class="label" >Headless Service · descoberta</text>
-<rect x="335" y="358" width="290" height="126" rx="4" class="boundary"/>
-<text x="480" y="378" text-anchor="middle" class="label" >Order Service</text>
-<rect x="347" y="385" width="266" height="48" rx="4" class="green"/>
-<text x="480.0" y="404.0" text-anchor="middle" class="label" >1–3 Pods · Spring Boot</text>
-<text x="480.0" y="424.0" text-anchor="middle" class="small" >Porta 8300</text>
-<rect x="347" y="445" width="266" height="27" rx="4" class="blue"/>
-<text x="480.0" y="463.5" text-anchor="middle" class="label" >Headless Service · descoberta</text>
-<rect x="650" y="358" width="290" height="126" rx="4" class="boundary"/>
-<text x="795" y="378" text-anchor="middle" class="label" >Payment Service</text>
-<rect x="662" y="385" width="266" height="48" rx="4" class="green"/>
-<text x="795.0" y="404.0" text-anchor="middle" class="label" >1–2 Pods · Spring Boot</text>
-<text x="795.0" y="424.0" text-anchor="middle" class="small" >Porta 8400</text>
-<rect x="662" y="445" width="266" height="27" rx="4" class="blue"/>
-<text x="795.0" y="463.5" text-anchor="middle" class="label" >Headless Service · descoberta</text>
-<path d="M165 484 V520 H375 V540" fill="none" stroke="#a45c32" stroke-width="1.8" stroke-dasharray="2 5"/>
-<path d="M480 484 V540" fill="none" stroke="#a45c32" stroke-width="1.8" stroke-dasharray="2 5"/>
-<path d="M795 484 V520 H585 V540" fill="none" stroke="#a45c32" stroke-width="1.8" stroke-dasharray="2 5"/>
-<rect x="320" y="540" width="320" height="54" rx="4" class="orange"/>
-<text x="480.0" y="562.0" text-anchor="middle" class="label" >Apache Kafka</text>
-<text x="480.0" y="582.0" text-anchor="middle" class="small" >Eventos · KRaft · PVC</text>
-<text x="28" y="610" text-anchor="start" class="tiny" >Faixas de réplicas configuradas nos HPAs; grupos lógicos, não Nodes.</text>
-<path d="M35 651 H73" fill="none" stroke="#416477" stroke-width="1.8"/>
-<text x="82" y="655" text-anchor="start" class="small" >Entrada TCP</text>
-<path d="M240 651 H278" fill="none" stroke="#426c53" stroke-width="1.8"/>
-<text x="287" y="655" text-anchor="start" class="small" >HTTP</text>
-<path d="M410 651 H448" fill="none" stroke="#416477" stroke-width="1.8" stroke-dasharray="6 4"/>
-<text x="457" y="655" text-anchor="start" class="small" >Descoberta</text>
-<path d="M635 651 H673" fill="none" stroke="#a45c32" stroke-width="1.8" stroke-dasharray="2 5"/>
-<text x="682" y="655" text-anchor="start" class="small" >Eventos Kafka</text>
-</svg>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" role="img" aria-labelledby="title">
+<title id="title">Arquitetura Ecommerce backend, identidade e infraestrutura</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#44546a"/></marker></defs>
+<rect width="1000" height="600" rx="15" fill="#f4f7fb"/>
+<g font-family="Arial,sans-serif" text-anchor="middle" fill="#172b4d">
+<text x="500" y="34" font-size="22" font-weight="bold">Ecommerce — backend e infraestrutura</text>
+<g fill="#fff" stroke="#839ab6" stroke-width="1.5">
+<rect x="385" y="52" width="230" height="36" rx="8"/><rect x="385" y="109" width="230" height="52" rx="8"/>
+<rect x="340" y="183" width="320" height="55" rx="8"/><rect x="715" y="108" width="235" height="52" rx="8"/>
+<rect x="24" y="278" width="178" height="58" rx="8"/><rect x="218" y="278" width="178" height="58" rx="8"/><rect x="412" y="278" width="178" height="58" rx="8"/><rect x="606" y="278" width="178" height="58" rx="8"/><rect x="800" y="278" width="178" height="58" rx="8"/>
+<rect x="24" y="400" width="566" height="58" rx="8"/><rect x="42" y="517" width="916" height="53" rx="8"/><rect x="748" y="185" width="210" height="53" rx="8" stroke-dasharray="5 3"/>
+</g>
+<g stroke="#44546a" stroke-width="2" fill="none" marker-end="url(#a)">
+<path d="M500 88V109"/><path d="M500 161V183"/><path d="M615 135H715"/>
+<path d="M385 238V250H113V278"/><path d="M440 238V260H307V278"/><path d="M500 238V278"/><path d="M560 238V260H695V278"/><path d="M615 238V250H889V278"/>
+<path d="M113 336V400"/><path d="M307 336V400"/><path d="M501 336V400"/>
+<path d="M695 336V517M889 336V517" stroke="#1d785c"/>
+<path d="M157 336V350H889V336" stroke="#1b5e9c" stroke-dasharray="5 3"/><path d="M696 350V336" stroke="#1b5e9c" stroke-dasharray="5 3"/>
+</g>
+<g font-size="15" font-weight="bold"><text x="500" y="75">Consumidor HTTP externo</text><text x="500" y="130">BFF confidencial :8500</text><text x="832" y="130">Ory Kratos / Hydra</text><text x="500" y="205">API Gateway :8765</text><text x="113" y="300">Order Service</text><text x="307" y="300">Inventory Service</text><text x="501" y="300">Payment Service</text><text x="695" y="300">Customer Service</text><text x="889" y="300">Product Service</text><text x="307" y="421">Apache Kafka — KRaft</text><text x="500" y="537">PostgreSQL — bancos e roles independentes</text><text x="853" y="205">Observabilidade opcional</text></g>
+<g font-size="12"><text x="500" y="148">Sessão, CSRF e tokens no servidor</text><text x="832" y="148">Identidade e OAuth2/OIDC</text><text x="500" y="223">DNS HTTP / ClusterIP</text><text x="113" y="320">:8300 · pedidos</text><text x="307" y="320">:8200 · estoque</text><text x="501" y="320">:8400 · pagamentos</text><text x="695" y="320">:8100 · perfil e endereços</text><text x="889" y="320">:8150 · catálogo e preço</text><text x="520" y="370" fill="#1b5e9c">Checkout HTTP · cotação e endereços</text><text x="307" y="440">Saga v1 · outbox/inbox · retries e DLT</text><text x="853" y="223">Prometheus / Grafana / Tempo</text><text x="500" y="484" fill="#1d785c">Persistência direta de cada serviço no próprio banco</text><text x="500" y="555">order_db | inventory_db | payment_db | customer_db | product_db | bancos de identidade</text><text x="500" y="587">Compose: desenvolvimento · Kubernetes: validação e implantação</text></g>
+</g></svg>

@@ -43,12 +43,12 @@ public interface PaymentControllerContract {
 
     @Operation(
         summary = "Processar pagamento",
-        description = "Simula o processamento do pagamento de um pedido."
+        description = "Registra o pagamento pendente de integração com o provedor de um pedido."
     )
     @ApiResponses({
         @ApiResponse(
             responseCode = "201",
-            description = "Pagamento processado com sucesso.",
+            description = "Registro de pagamento criado ou recuperado; consulte o estado retornado.",
             content = @Content(
                 mediaType = "application/json",
                 schema = @Schema(implementation = PaymentResDTO.class)
